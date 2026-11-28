@@ -11,7 +11,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
-import { Layers, Loader2, Plus } from 'lucide-react'
+import { Layers, Loader2, Lock, Plus, Unlock } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from 'sonner'
 import Papa from 'papaparse'
@@ -37,7 +37,7 @@ interface SectionsResponse {
 const STUDENTS_PAGE_SIZE = 20
 
 // Fetcher function for students
-const fetchStudentsData = async (params: { page: number, limit: number, search: string, classFilter: string, sectionFilter: string, statusFilter: string }): Promise<StudentsResponse> => {
+const fetchStudentsData = async (params: { page: number, limit: number, search: string, classFilter: string, sectionFilter: string, statusFilter: string, resultAccessFilter: string }): Promise<StudentsResponse> => {
   const urlParams = new URLSearchParams({
     page: params.page.toString(),
     limit: params.limit.toString(),
@@ -47,6 +47,7 @@ const fetchStudentsData = async (params: { page: number, limit: number, search: 
   if (params.classFilter && params.classFilter !== 'all') urlParams.append('class', params.classFilter)
   if (params.sectionFilter && params.sectionFilter !== 'all') urlParams.append('section', params.sectionFilter)
   if (params.statusFilter && params.statusFilter !== 'all') urlParams.append('status', params.statusFilter)
+  if (params.resultAccessFilter && params.resultAccessFilter !== 'all') urlParams.append('resultAccess', params.resultAccessFilter)
 
   const response = await fetch(`/api/students?${urlParams}`)
   if (!response.ok) throw new Error('Failed to fetch students')
@@ -65,6 +66,8 @@ export default function StudentsPage() {
   const [sectionDialogOpen, setSectionDialogOpen] = useState(false)
   const [selectedSection, setSelectedSection] = useState('')
   const [assigningSection, setAssigningSection] = useState(false)
+  const [togglingResultAccessId, setTogglingResultAccessId] = useState<string | null>(null)
+  const [bulkUpdatingResultAccess, setBulkUpdatingResultAccess] = useState(false)
   const [studentToDelete, setStudentToDelete] = useState<string | null>(null)
   const [studentToPermanentDelete, setStudentToPermanentDelete] = useState<string | null>(null)
   
@@ -82,6 +85,7 @@ export default function StudentsPage() {
   const [classFilter, setClassFilter] = useState('')
   const [sectionFilter, setSectionFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [resultAccessFilter, setResultAccessFilter] = useState('')
 
   const { data: sectionsData } = useQuery<SectionsResponse>({
     queryKey: ['sections', classFilter],
@@ -108,6 +112,7 @@ export default function StudentsPage() {
         classFilter,
         sectionFilter,
         statusFilter,
+        resultAccessFilter,
       })
 
       setLoadedStudents((prev) => {
@@ -129,7 +134,7 @@ export default function StudentsPage() {
       setIsLoading(false)
       setIsLoadingMore(false)
     }
-  }, [classFilter, search, sectionFilter, statusFilter])
+  }, [classFilter, resultAccessFilter, search, sectionFilter, statusFilter])
 
   useEffect(() => {
     setSelectedStudents([])
@@ -401,6 +406,89 @@ export default function StudentsPage() {
     )
   }
 
+  const handleToggleResultAccess = async (student: Student) => {
+    const nextBlocked = !student.isResultBlocked
+    try {
+      setTogglingResultAccessId(student.id)
+      const response = await fetch(`/api/students/${student.id}/result-access`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isResultBlocked: nextBlocked }),
+      })
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}))
+        throw new Error(error.error || 'Failed to update result access')
+      }
+
+      setLoadedStudents((prev) =>
+        prev.map((item) =>
+          item.id === student.id ? { ...item, isResultBlocked: nextBlocked } : item
+        )
+      )
+      toast.success(
+        nextBlocked
+          ? `Result blocked for ${student.name}`
+          : `Result unblocked for ${student.name}`
+      )
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update result access')
+    } finally {
+      setTogglingResultAccessId(null)
+    }
+  }
+
+  const handleBulkResultAccess = async (block: boolean) => {
+    if (!hasSelectedStudents) {
+      toast.error('Please select students first')
+      return
+    }
+
+    try {
+      setBulkUpdatingResultAccess(true)
+      const response = await fetch('/api/students/bulk-result-access', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          allMatchingSelected
+            ? {
+                allMatching: true,
+                isResultBlocked: block,
+                filters: {
+                  search,
+                  classFilter,
+                  sectionFilter,
+                  statusFilter,
+                  resultAccessFilter,
+                },
+              }
+            : {
+                studentIds: selectedStudents,
+                isResultBlocked: block,
+              }
+        ),
+      })
+
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to update result access')
+      }
+
+      toast.success(
+        block
+          ? `Blocked result access for ${data.count ?? selectedStudents.length} student(s)`
+          : `Unblocked result access for ${data.count ?? selectedStudents.length} student(s)`
+      )
+      clearSelection()
+      void loadStudents(1, false)
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update result access')
+    } finally {
+      setBulkUpdatingResultAccess(false)
+    }
+  }
+
   const handleAddNew = () => {
     setSelectedStudent(null)
     setIsFormOpen(true)
@@ -474,6 +562,26 @@ export default function StudentsPage() {
                   <Layers className="mr-2 h-4 w-4" />
                   Add to Section
                 </Button>
+                <Button
+                  onClick={() => void handleBulkResultAccess(true)}
+                  disabled={bulkUpdatingResultAccess}
+                  variant="outline"
+                  size="sm"
+                  className="border-amber-200 text-amber-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800"
+                >
+                  <Lock className="mr-2 h-4 w-4" />
+                  Block Result
+                </Button>
+                <Button
+                  onClick={() => void handleBulkResultAccess(false)}
+                  disabled={bulkUpdatingResultAccess}
+                  variant="outline"
+                  size="sm"
+                  className="border-emerald-200 text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+                >
+                  <Unlock className="mr-2 h-4 w-4" />
+                  Unblock Result
+                </Button>
                 {canBulkRestore && (
                 <Button 
                   onClick={handleBulkRestore} 
@@ -498,6 +606,7 @@ export default function StudentsPage() {
               classFilter={classFilter}
               sectionFilter={sectionFilter}
               statusFilter={statusFilter}
+              resultAccessFilter={resultAccessFilter}
               sections={sectionsData?.sections || []}
               onSearchChange={(value) => {
                 setSearch(value)
@@ -511,6 +620,9 @@ export default function StudentsPage() {
               }}
               onStatusChange={(value) => {
                 setStatusFilter(value)
+              }}
+              onResultAccessChange={(value) => {
+                setResultAccessFilter(value)
               }}
             />
           </div>
@@ -594,6 +706,8 @@ export default function StudentsPage() {
                 onDelete={handleDelete}
                 onRestore={handleRestore}
                 onPermanentDelete={handlePermanentDelete}
+                onToggleResultAccess={handleToggleResultAccess}
+                togglingResultAccessId={togglingResultAccessId}
                 selectedStudents={selectedStudents}
                 allMatchingSelected={allMatchingSelected}
                 onSelectStudent={handleSelectStudent}

@@ -21,6 +21,7 @@ model Student {
   sixthSubject          String?
   valueFaithSubject     String?
   promotionStatus PromotionStatus  @default(PENDING)
+  isResultBlocked Boolean?         @default(false)
   createdAt       String
   updatedAt       String
 
@@ -33,6 +34,7 @@ model Student {
   @@index([academicYear])
   @@index([class, status])
   @@index([name])
+  @@index([isResultBlocked])
   @@map("students")
 }
 

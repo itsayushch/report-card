@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Edit, Trash2, Mail, Phone, Check } from 'lucide-react'
+import { Edit, Trash2, Mail, Phone, Check, Lock, Unlock, Loader2 } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { formatClass, formatSection } from '@/lib/class-utils'
@@ -22,13 +22,15 @@ interface StudentTableProps {
   onDelete: (id: string) => void
   onRestore: (id: string) => void
   onPermanentDelete: (id: string) => void
+  onToggleResultAccess: (student: Student) => void
+  togglingResultAccessId?: string | null
   selectedStudents: string[]
   allMatchingSelected?: boolean
   onSelectStudent: (id: string) => void
   onSelectAll: () => void
 }
 
-export function StudentTable({ students, onEdit, onDelete, onRestore, onPermanentDelete, selectedStudents, allMatchingSelected = false, onSelectStudent, onSelectAll }: StudentTableProps) {
+export function StudentTable({ students, onEdit, onDelete, onRestore, onPermanentDelete, onToggleResultAccess, togglingResultAccessId = null, selectedStudents, allMatchingSelected = false, onSelectStudent, onSelectAll }: StudentTableProps) {
   // Sort students: ACTIVE first, then INACTIVE
   const sortedStudents = [...students].sort((a, b) => {
     if (a.status === 'ACTIVE' && b.status === 'INACTIVE') return -1
@@ -53,13 +55,14 @@ export function StudentTable({ students, onEdit, onDelete, onRestore, onPermanen
             <TableHead>Class</TableHead>
             <TableHead>Section</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead>Result Access</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {sortedStudents.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+              <TableCell colSpan={8} className="text-center py-8 text-gray-500">
                 No students found
               </TableCell>
             </TableRow>
@@ -87,6 +90,15 @@ export function StudentTable({ students, onEdit, onDelete, onRestore, onPermanen
                     {student.status}
                   </Badge>
                 </TableCell>
+                <TableCell>
+                  {student.isResultBlocked ? (
+                    <Badge variant="destructive">Blocked</Badge>
+                  ) : (
+                    <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">
+                      Accessible
+                    </Badge>
+                  )}
+                </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
                     {student.status === 'INACTIVE' ? (
@@ -112,6 +124,26 @@ export function StudentTable({ students, onEdit, onDelete, onRestore, onPermanen
                       </>
                     ) : (
                       <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => onToggleResultAccess(student)}
+                          disabled={togglingResultAccessId === student.id}
+                          className={
+                            student.isResultBlocked
+                              ? 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50'
+                              : 'text-amber-600 hover:text-amber-700 hover:bg-amber-50'
+                          }
+                          title={student.isResultBlocked ? 'Unblock result access' : 'Block result (unpaid fee)'}
+                        >
+                          {togglingResultAccessId === student.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : student.isResultBlocked ? (
+                            <Unlock className="h-4 w-4" />
+                          ) : (
+                            <Lock className="h-4 w-4" />
+                          )}
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"

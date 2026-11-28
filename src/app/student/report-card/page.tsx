@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { Download, Printer, Loader2, FileX, Eye, Lock } from 'lucide-react'
+import { Download, Printer, Loader2, FileX, Eye, Lock, ShieldAlert } from 'lucide-react'
 
 import { getTermsForClass } from '@/lib/terms'
 
@@ -78,6 +78,8 @@ export default function ReportCardPage() {
   const [termReports, setTermReports] = useState<TermReport[]>([])
   const [loading, setLoading] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
+  const [isResultBlocked, setIsResultBlocked] = useState(false)
+  const [blockMessage, setBlockMessage] = useState('')
 
   useEffect(() => {
     fetchInitialData()
@@ -123,6 +125,8 @@ export default function ReportCardPage() {
 
   const fetchAllReports = async () => {
     setLoading(true)
+    setIsResultBlocked(false)
+    setBlockMessage('')
     
     // Get terms based on student's class
     console.log('Student class:', studentClass)
@@ -154,7 +158,15 @@ export default function ReportCardPage() {
       )
 
       if (response.status === 403) {
-        // Unauthorized - set all as unpublished
+        const errorData = await response.json().catch(() => ({}))
+        if (errorData?.code === 'RESULT_BLOCKED' || errorData?.isResultBlocked) {
+          setIsResultBlocked(true)
+          setBlockMessage(
+            errorData.error ||
+              'Your result is currently blocked due to pending fee payment. Please contact the school administration.'
+          )
+        }
+        // Unauthorized or blocked - set all as unpublished
         const unpublishedReports = terms.map((term: string) => ({
           term,
           termData: null,
@@ -317,8 +329,27 @@ export default function ReportCardPage() {
             </Card>
           )}
 
+          {/* Blocked Notice */}
+          {!loading && isResultBlocked && (
+            <Card className="border-2 border-red-200 bg-red-50/70">
+              <CardContent className="pt-6">
+                <div className="text-center py-12">
+                  <div className="inline-flex items-center justify-center h-20 w-20 rounded-full bg-red-100 mb-4">
+                    <ShieldAlert className="h-10 w-10 text-red-600" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-red-900 mb-2">
+                    Result Access Blocked
+                  </h3>
+                  <p className="text-red-700 max-w-md mx-auto">
+                    {blockMessage}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Term Reports Grid */}
-          {!loading && termReports.length > 0 && (
+          {!loading && !isResultBlocked && termReports.length > 0 && (
             <div>
               <div className="flex items-center justify-between mb-5">
                 <div>
@@ -422,7 +453,7 @@ export default function ReportCardPage() {
           )}
 
           {/* No Reports */}
-          {!loading && termReports.length === 0 && selectedYear && (
+          {!loading && !isResultBlocked && termReports.length === 0 && selectedYear && (
             <Card className="border-2">
               <CardContent className="pt-6">
                 <div className="text-center py-16">

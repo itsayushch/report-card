@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
     const statusFilter = searchParams.get('status') || ''
     const sectionFilter = searchParams.get('section') || ''
     const subjectFilter = searchParams.get('subject') || ''
+    const resultAccessFilter = searchParams.get('resultAccess') || ''
     const page = parseInt(searchParams.get('page') || '1')
     const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100) // Default 20, Max 100
     const skip = (page - 1) * limit
@@ -41,6 +42,20 @@ export async function GET(request: NextRequest) {
       where.section = sectionFilter
     }
 
+    if (resultAccessFilter === 'blocked') {
+      where.isResultBlocked = true
+    } else if (resultAccessFilter === 'accessible') {
+      where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
+        {
+          OR: [
+            { isResultBlocked: false },
+            { isResultBlocked: { isSet: false } },
+          ],
+        },
+      ]
+    }
+
     const studentsAll = await prisma.student.findMany({
       where,
       select: {
@@ -52,6 +67,7 @@ export async function GET(request: NextRequest) {
         status: true,
         academicYear: true,
         promotionStatus: true,
+        isResultBlocked: true,
         secondLanguageSubject: true,
         thirdLanguageSubject: true,
         sixthSubject: true,

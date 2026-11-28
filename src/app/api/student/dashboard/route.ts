@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
     let latestTermSummary = null
 
     // Calculate from academic records using new bucket structure
-    if (publishStatus) {
+    if (publishStatus && !student.isResultBlocked) {
       const yearRecord = await getStudentYearRecords(student.id, activeYear.year)
       
       if (yearRecord) {
@@ -106,6 +106,7 @@ export async function GET(request: NextRequest) {
       activeYear,
       latestTermSummary,
       isPublished: !!publishStatus,
+      isResultBlocked: Boolean(student.isResultBlocked),
     })
   } catch (error) {
     console.error('Student dashboard error:', error)

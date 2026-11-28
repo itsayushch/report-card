@@ -83,6 +83,21 @@ export async function GET(
     }
 
     // Get the academic record bucket for this year
+    const isStaff = Boolean(
+      session &&
+      (session.user.role === 'TEACHER' || session.user.role === 'ADMIN' || session.user.isAdmin)
+    )
+
+    if (student.isResultBlocked && !isStaff) {
+      return NextResponse.json(
+        {
+          error: 'Your result is currently blocked due to pending fee payment. Please contact the school administration.',
+          code: 'RESULT_BLOCKED',
+          isResultBlocked: true,
+        },
+        { status: 403 }
+      )
+    }
     const yearRecord = student.academicRecords[0]; // Should only be one per year
     const classForYear = yearRecord?.class || student.class;
     const sectionForYear = yearRecord?.section || student.section || null;

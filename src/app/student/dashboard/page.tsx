@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { User, Calendar, FileText, ArrowRight } from 'lucide-react'
+import { User, Calendar, FileText, ArrowRight, ShieldAlert } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatClass } from '@/lib/class-utils'
 
@@ -18,11 +18,13 @@ interface DashboardData {
     email: string
     academicYear: string
     promotionStatus: string
+    isResultBlocked?: boolean
   }
   activeYear: {
     year: string
     terms: Array<{ name: string }>
   } | null
+  isResultBlocked?: boolean
 }
 
 export default function StudentDashboard() {
@@ -139,6 +141,22 @@ export default function StudentDashboard() {
         <h1 className="text-3xl font-bold text-gray-900">Student Dashboard</h1>
         <p className="text-gray-500 mt-1">Welcome back, {data?.student?.name}!</p>
       </div>
+
+      {(data.isResultBlocked || data.student?.isResultBlocked) && (
+        <Card className="border-red-200 bg-red-50">
+          <CardContent className="pt-6">
+            <div className="flex items-start gap-3 text-red-800">
+              <ShieldAlert className="h-5 w-5 text-red-600 mt-0.5 shrink-0" />
+              <div>
+                <h3 className="font-semibold">Result Access Blocked</h3>
+                <p className="text-sm text-red-700 mt-1">
+                  Your result access has been restricted due to pending fee payment. Please contact the school administration.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Profile Card */}
       <Card>

@@ -85,6 +85,7 @@ function PrintableReportCardContent() {
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isBlocked, setIsBlocked] = useState(false);
   const [classSignatureSrc, setClassSignatureSrc] = useState<string | null>(null);
   const [classSignatureFailed, setClassSignatureFailed] = useState(false);
 
@@ -106,6 +107,9 @@ function PrintableReportCardContent() {
 
         if (!response.ok) {
           const errorData = await response.json();
+          if (response.status === 403 && (errorData.code === "RESULT_BLOCKED" || errorData.isResultBlocked)) {
+            setIsBlocked(true);
+          }
           throw new Error(errorData.error || "Failed to fetch report");
         }
 
@@ -152,9 +156,15 @@ function PrintableReportCardContent() {
       <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-blue-50 to-slate-100 px-4">
         <div className="text-center max-w-2xl">
           <div className="mb-8">
-            <h1 className="text-9xl font-black text-blue-600 mb-4">404</h1>
+            <h1 className={`text-9xl font-black mb-4 ${isBlocked ? "text-red-600" : "text-blue-600"}`}>
+              {isBlocked ? "403" : "404"}
+            </h1>
             <h2 className="text-3xl font-bold text-slate-800 mb-3">
-              {error?.includes("parameter") ? "Invalid URL" : "Page Not Found"}
+              {isBlocked
+                ? "Result Access Blocked"
+                : error?.includes("parameter")
+                ? "Invalid URL"
+                : "Page Not Found"}
             </h2>
             <p className="text-lg text-slate-600 mb-6">
               {error?.includes("parameter")

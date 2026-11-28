@@ -17,11 +17,13 @@ interface StudentFiltersProps {
   classFilter: string
   sectionFilter: string
   statusFilter: string
+  resultAccessFilter: string
   sections: Array<{ id: string; name: string }>
   onSearchChange: (value: string) => void
   onClassChange: (value: string) => void
   onSectionChange: (value: string) => void
   onStatusChange: (value: string) => void
+  onResultAccessChange: (value: string) => void
 }
 
 const classes = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
@@ -31,14 +33,16 @@ export function StudentFilters({
   classFilter,
   sectionFilter,
   statusFilter,
+  resultAccessFilter,
   sections,
   onSearchChange,
   onClassChange,
   onSectionChange,
   onStatusChange,
+  onResultAccessChange,
 }: StudentFiltersProps) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
       <div className="space-y-2">
         <Label htmlFor="search">Search</Label>
         <div className="relative">
@@ -87,6 +91,20 @@ export function StudentFilters({
                 Class {formatClass(cls)}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="resultAccess">Result Access</Label>
+        <Select value={resultAccessFilter || undefined} onValueChange={onResultAccessChange}>
+          <SelectTrigger id="resultAccess">
+            <SelectValue placeholder="All Access" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Access</SelectItem>
+            <SelectItem value="accessible">Accessible</SelectItem>
+            <SelectItem value="blocked">Blocked</SelectItem>
           </SelectContent>
         </Select>
       </div>
