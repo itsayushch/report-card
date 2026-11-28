@@ -143,8 +143,8 @@ export default function StudentDashboard() {
       </div>
 
       {(data.isResultBlocked || data.student?.isResultBlocked) && (
-        <Card className="border-red-200 bg-red-50">
-          <CardContent className="pt-6">
+        <Card className="border-red-200 bg-red-50 py-4">
+          <CardContent>
             <div className="flex items-start gap-3 text-red-800">
               <ShieldAlert className="h-5 w-5 text-red-600 mt-0.5 shrink-0" />
               <div>

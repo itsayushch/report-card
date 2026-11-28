@@ -332,7 +332,7 @@ export default function ReportCardPage() {
           {/* Blocked Notice */}
           {!loading && isResultBlocked && (
             <Card className="border-2 border-red-200 bg-red-50/70">
-              <CardContent className="pt-6">
+              <CardContent>
                 <div className="text-center py-12">
                   <div className="inline-flex items-center justify-center h-20 w-20 rounded-full bg-red-100 mb-4">
                     <ShieldAlert className="h-10 w-10 text-red-600" />
