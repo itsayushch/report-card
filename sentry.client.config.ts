@@ -25,4 +25,15 @@ Sentry.init({
 
   // Setting this option to true will print useful information to the console while you're setting up Sentry.
   debug: false,
+
+  // Ignore errors originating from browser extensions or injected scripts
+  denyUrls: [
+    /executors\/\d+\.js/i,
+    /^chrome-extension:\/\//i,
+    /^moz-extension:\/\//i,
+    /^safari-extension:\/\//i,
+  ],
+  ignoreErrors: [
+    /Cannot read properties of undefined \(reading 'M_ID'\)/i,
+  ],
 });
