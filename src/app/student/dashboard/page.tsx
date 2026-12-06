@@ -18,9 +18,12 @@ import {
   Award,
   Sparkles,
   Target,
+  PartyPopper,
+  AlertTriangle,
 } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatClass } from '@/lib/class-utils'
+import { getNextClass } from '@/lib/calculations'
 import { TermTrendChart } from '@/components/dashboard/AnalyticsCharts'
 
 interface TermStatus {
@@ -83,25 +86,9 @@ export default function StudentDashboard() {
 
   const fetchDashboardData = async () => {
     try {
-      const cachedData = sessionStorage.getItem('student-dashboard-data-v3')
-      const cacheTimestamp = sessionStorage.getItem('student-dashboard-timestamp-v3')
-
-      if (cachedData && cacheTimestamp) {
-        const age = Date.now() - parseInt(cacheTimestamp)
-        if (age < 5 * 60 * 1000) {
-          setData(JSON.parse(cachedData))
-          setLoading(false)
-          return
-        }
-      }
-
-      const response = await fetch('/api/student/dashboard')
+      const response = await fetch('/api/student/dashboard', { cache: 'no-store' })
       if (!response.ok) throw new Error('Failed to fetch')
       const dashboardData = await response.json()
-
-      sessionStorage.setItem('student-dashboard-data-v3', JSON.stringify(dashboardData))
-      sessionStorage.setItem('student-dashboard-timestamp-v3', Date.now().toString())
-
       setData(dashboardData)
     } catch (error) {
       console.error('Error fetching dashboard:', error)
@@ -220,6 +207,92 @@ export default function StudentDashboard() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Prominent Promotion Banner (only after Final Term is published) */}
+      {showPromotionBadge && (
+        <Card
+          className={`py-0 shadow-xs ${
+            data.student.promotionStatus === 'PROMOTED'
+              ? 'border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50/70'
+              : 'border-orange-200 bg-gradient-to-r from-orange-50 to-amber-50/70'
+          }`}
+        >
+          <CardContent className="p-5 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <div
+                  className={`p-3 rounded-xl shrink-0 ${
+                    data.student.promotionStatus === 'PROMOTED'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-orange-100 text-orange-700'
+                  }`}
+                >
+                  {data.student.promotionStatus === 'PROMOTED' ? (
+                    <PartyPopper className="h-6 w-6" />
+                  ) : (
+                    <AlertTriangle className="h-6 w-6" />
+                  )}
+                </div>
+                <div>
+                  <p
+                    className={`text-xs font-semibold uppercase tracking-wider ${
+                      data.student.promotionStatus === 'PROMOTED'
+                        ? 'text-emerald-700'
+                        : 'text-orange-700'
+                    }`}
+                  >
+                    Final Term Result &bull; Promotion Status
+                  </p>
+                  <h2
+                    className={`text-xl sm:text-2xl font-bold mt-0.5 ${
+                      data.student.promotionStatus === 'PROMOTED'
+                        ? 'text-emerald-950'
+                        : 'text-orange-950'
+                    }`}
+                  >
+                    {data.student.promotionStatus === 'PROMOTED'
+                      ? data.student.class === '10'
+                        ? 'Congratulations! Eligible for ICSE'
+                        : getNextClass(data.student.class) === 'GRADUATED'
+                          ? 'Congratulations! Graduated'
+                          : `Congratulations! Promoted to Class ${formatClass(getNextClass(data.student.class))}`
+                      : data.student.class === '10'
+                        ? 'Not Eligible for ICSE'
+                        : `Detained in Class ${formatClass(data.student.class)}`}
+                  </h2>
+                  <p
+                    className={`text-xs sm:text-sm mt-1 ${
+                      data.student.promotionStatus === 'PROMOTED'
+                        ? 'text-emerald-800'
+                        : 'text-orange-800'
+                    }`}
+                  >
+                    {data.student.promotionStatus === 'PROMOTED'
+                      ? 'You have successfully cleared this academic session.'
+                      : 'You will remain in the same class for the upcoming academic session.'}
+                  </p>
+                </div>
+              </div>
+              <Button
+                asChild
+                size="sm"
+                className={
+                  data.student.promotionStatus === 'PROMOTED'
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shrink-0'
+                    : 'bg-orange-600 hover:bg-orange-700 text-white shrink-0'
+                }
+              >
+                <Link
+                  href={`/result/${data.student.id}?year=${data.activeYear?.year || data.student.academicYear}&term=${encodeURIComponent('Final Term')}`}
+                >
+                  View Final Result
+                  <ArrowRight className="h-4 w-4 ml-1.5" />
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Blocked Alert */}
       {isBlocked && (
