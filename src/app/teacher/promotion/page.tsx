@@ -291,31 +291,39 @@ export default function TeacherPromotionPage() {
   }
 
   const getPromotionStatusBadge = (status: string) => {
-    switch (status) {
-      case 'PROMOTED':
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 border border-blue-200">
-            <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-            Promoted
-          </span>
-        )
-      case 'DETAINED':
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-medium text-orange-700 border border-orange-200">
-            <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
-            Detained
-          </span>
-        )
-      case 'PENDING':
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 border border-indigo-200">
-            <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
-            Auto-Promote
-          </span>
-        )
-      default:
-        return <Badge variant="outline">{status}</Badge>
+    if (status === 'DETAINED') {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-medium text-orange-700 border border-orange-200">
+          <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+          Detained
+        </span>
+      )
     }
+
+    if (!isFinalTermPublished) {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 border border-amber-200">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          Pending
+        </span>
+      )
+    }
+
+    if (status === 'PROMOTED') {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 border border-blue-200">
+          <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+          Promoted
+        </span>
+      )
+    }
+
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 border border-indigo-200">
+        <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+        Pending
+      </span>
+    )
   }
 
   if (loading) {

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { getSubjectById } from '@/lib/subjects'
+import { getSubjectById, resolveLegacySubjectCode } from '@/lib/subjects'
+import { allTerms } from '@/lib/terms'
 
 export async function GET(request: NextRequest) {
   try {
@@ -82,7 +83,7 @@ export async function GET(request: NextRequest) {
     )
 
     // Prisma's MongoDB connector cannot group by a nullable field reliably.
-    // Fetch only the fields needed for the lightweight per-section count instead.
+    // Fetch only the fields needed for the lightweight per-section count + analytics
     const assignedStudents = assignedClasses.length
       ? await prisma.student.findMany({
           where: {
@@ -90,7 +91,14 @@ export async function GET(request: NextRequest) {
             status: 'ACTIVE',
             ...(activeYear?.year ? { academicYear: activeYear.year } : {}),
           },
-          select: { class: true, section: true },
+          select: {
+            id: true,
+            class: true,
+            section: true,
+            secondLanguageSubject: true,
+            thirdLanguageSubject: true,
+            sixthSubject: true,
+          },
         })
       : []
 
@@ -183,6 +191,99 @@ export async function GET(request: NextRequest) {
       })
       .slice(0, 5)
 
+    // Compute term-wise average percentage & grade distribution for teacher's assigned class+subject pairs
+    const assignedStudentIds = assignedStudents.map((s) => s.id)
+    const assignedStudentMap = new Map(assignedStudents.map((s) => [s.id, s]))
+
+    const teacherPairKeys = new Set(
+      teacher.classSubjectPairs.map(
+        (p) => `${p.classAssigned}::${p.section || '*'}::${p.subject}`
+      )
+    )
+
+    const yearRecords =
+      activeYear?.year && assignedStudentIds.length > 0
+        ? await prisma.academicRecord.findMany({
+            where: {
+              academicYear: activeYear.year,
+              studentId: { in: assignedStudentIds },
+            },
+            select: {
+              studentId: true,
+              terms: true,
+            },
+          })
+        : []
+
+    const termTotals = new Map<string, { sumPct: number; count: number }>()
+    const gradeBuckets = {
+      excellent: 0, // >= 90%
+      good: 0,      // 75-89%
+      average: 0,   // 60-74%
+      pass: 0,      // 45-59%
+      support: 0,   // < 45%
+    }
+    let totalPctSum = 0
+    let totalGradedEntries = 0
+
+    for (const record of yearRecords) {
+      const st = assignedStudentMap.get(record.studentId)
+      if (!st) continue
+
+      for (const term of record.terms) {
+        for (const subj of term.subjects) {
+          const resolvedCode = resolveLegacySubjectCode(st.class, subj.subjectCode, {
+            secondLanguageSubject: st.secondLanguageSubject,
+            thirdLanguageSubject: st.thirdLanguageSubject,
+            sixthSubject: st.sixthSubject,
+          })
+
+          const matchesPair =
+            teacherPairKeys.has(`${st.class}::${st.section || '*'}::${resolvedCode}`) ||
+            teacherPairKeys.has(`${st.class}::*::${resolvedCode}`) ||
+            teacherPairKeys.has(`${st.class}::${st.section || '*'}::${subj.subjectCode}`) ||
+            teacherPairKeys.has(`${st.class}::*::${subj.subjectCode}`)
+
+          if (!matchesPair) continue
+
+          const subjectDetail = getSubjectById(st.class, resolvedCode)
+          if (!subjectDetail || subjectDetail.dataType === 'string' || subj.maxMarks <= 0) {
+            continue
+          }
+
+          const pct = (subj.marks / subj.maxMarks) * 100
+          const current = termTotals.get(term.name) || { sumPct: 0, count: 0 }
+          current.sumPct += pct
+          current.count += 1
+          termTotals.set(term.name, current)
+
+          totalPctSum += pct
+          totalGradedEntries += 1
+
+          if (pct >= 90) gradeBuckets.excellent += 1
+          else if (pct >= 75) gradeBuckets.good += 1
+          else if (pct >= 60) gradeBuckets.average += 1
+          else if (pct >= 45) gradeBuckets.pass += 1
+          else gradeBuckets.support += 1
+        }
+      }
+    }
+
+    const termAnalytics = allTerms
+      .map((termName) => {
+        const entry = termTotals.get(termName)
+        return {
+          term: termName,
+          averagePercentage:
+            entry && entry.count > 0 ? Math.round((entry.sumPct / entry.count) * 10) / 10 : 0,
+          entriesCount: entry?.count || 0,
+        }
+      })
+      .filter((t) => t.entriesCount > 0)
+
+    const overallAverage =
+      totalGradedEntries > 0 ? Math.round((totalPctSum / totalGradedEntries) * 10) / 10 : 0
+
     return NextResponse.json({
       teacher: {
         id: teacher.id,
@@ -198,6 +299,12 @@ export async function GET(request: NextRequest) {
         totalClasses: assignedClassSections.length,
         totalSubjects: uniqueSubjects.length,
         studentCounts,
+      },
+      analytics: {
+        termAnalytics,
+        gradeBuckets,
+        overallAverage,
+        totalGradedEntries,
       },
       recentMarks,
       activeYear,

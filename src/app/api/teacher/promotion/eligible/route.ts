@@ -153,13 +153,18 @@ export async function GET(request: NextRequest) {
       const percentage = totalMax > 0 ? calculatePercentage(totalObtained, totalMax) : 0
       const result = hasMarks ? (percentage >= 45 ? 'PASS' : 'FAIL') : 'NO_MARKS'
 
+      const effectivePromotionStatus =
+        !finalTermPublish && student.promotionStatus === 'PROMOTED'
+          ? 'PENDING'
+          : student.promotionStatus
+
       return {
         id: student.id,
         name: student.name,
         regNo: student.regNo,
         class: student.class,
         section: student.section,
-        promotionStatus: student.promotionStatus,
+        promotionStatus: effectivePromotionStatus,
         hasMarks,
         totalObtained,
         totalMax,
