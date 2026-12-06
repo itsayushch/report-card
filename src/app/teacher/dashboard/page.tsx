@@ -120,10 +120,10 @@ export default function TeacherDashboardPage() {
 
   const gradeSegments = analytics
     ? [
-        { label: '90–100% (A+)', count: analytics.gradeBuckets.excellent, color: '#10b981' },
-        { label: '75–89% (A / B+)', count: analytics.gradeBuckets.good, color: '#4f46e5' },
-        { label: '60–74% (B)', count: analytics.gradeBuckets.average, color: '#0ea5e9' },
-        { label: '45–59% (C / D)', count: analytics.gradeBuckets.pass, color: '#f59e0b' },
+        { label: '90–100%', count: analytics.gradeBuckets.excellent, color: '#10b981' },
+        { label: '75–89%', count: analytics.gradeBuckets.good, color: '#4f46e5' },
+        { label: '60–74%', count: analytics.gradeBuckets.average, color: '#0ea5e9' },
+        { label: '45–59%', count: analytics.gradeBuckets.pass, color: '#f59e0b' },
         { label: '< 45% (Needs Support)', count: analytics.gradeBuckets.support, color: '#ef4444' },
       ]
     : []
