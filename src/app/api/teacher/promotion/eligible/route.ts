@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { calculatePercentage, calculateResult } from '@/lib/calculations'
+import { calculatePercentage } from '@/lib/calculations'
 import { getSubjectsForClass, getSubjectById, resolveLegacySubjectCode } from '@/lib/subjects'
+import { getTermsForClass } from '@/lib/terms'
 
 // GET - Fetch eligible students for promotion (for the class teacher's assigned class)
 export async function GET(request: NextRequest) {
@@ -76,6 +77,14 @@ export async function GET(request: NextRequest) {
 
       // Get the academic record bucket for this year
       const yearRecord = student.academicRecords[0] // Should only be one per year
+      const termMaxMarksMap = new Map(
+        getTermsForClass(student.class).map((t) => [t.name, t.maxMarks])
+      )
+      const choices = {
+        secondLanguageSubject: student.secondLanguageSubject,
+        thirdLanguageSubject: student.thirdLanguageSubject,
+        sixthSubject: student.sixthSubject,
+      }
 
       if (yearRecord) {
         // Get all unique subjects across all terms AND from class definition
@@ -120,17 +129,17 @@ export async function GET(request: NextRequest) {
             allTerms.forEach(termName => {
               const term = yearRecord.terms.find((t) => t.name === termName)
               if (term) {
-                const subject = term.subjects.find((s) => {
-                  const resolvedCode = resolveLegacySubjectCode(student.class, s.subjectCode, {
-                    secondLanguageSubject: student.secondLanguageSubject,
-                    thirdLanguageSubject: student.thirdLanguageSubject,
-                    sixthSubject: student.sixthSubject,
-                  })
+                const matchingSubjects = term.subjects.filter((s) => {
+                  const resolvedCode = resolveLegacySubjectCode(student.class, s.subjectCode, choices)
                   return resolvedCode === subjectCode
                 })
+                const subject =
+                  matchingSubjects.find((s) => s.subjectCode === subjectCode) ||
+                  matchingSubjects[0]
                 if (subject) {
+                  const correctMaxMarks = termMaxMarksMap.get(termName) || subject.maxMarks || 100
                   subjectTotalObtained += subject.marks
-                  subjectTotalMax += subject.maxMarks
+                  subjectTotalMax += correctMaxMarks
                   hasMarks = true
                   hasSubjectMarks = true
                 }

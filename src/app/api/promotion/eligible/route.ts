@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { getTermsForClass } from '@/lib/terms'
+import { getSubjectById, resolveLegacySubjectCode } from '@/lib/subjects'
 
 export async function GET(req: NextRequest) {
   try {
@@ -60,14 +62,31 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      const totalObtained = finalTerm.subjects.reduce(
-        (sum: number, subject: any) => sum + (subject.marks || 0),
-        0
-      )
-      const totalMax = finalTerm.subjects.reduce(
-        (sum: number, subject: any) => sum + (subject.maxMarks || 0),
-        0
-      )
+      const finalTermConfig = getTermsForClass(classParam).find((t) => t.name === 'Final Term')
+      const correctMaxMarks = finalTermConfig?.maxMarks || 100
+
+      const subjectMap = new Map<string, { marks: number; maxMarks: number }>()
+      finalTerm.subjects.forEach((subject: any) => {
+        const resolvedCode = resolveLegacySubjectCode(student.class, subject.subjectCode, {
+          secondLanguageSubject: student.secondLanguageSubject,
+          thirdLanguageSubject: student.thirdLanguageSubject,
+          sixthSubject: student.sixthSubject,
+        })
+        const subjectDetail = getSubjectById(student.class, resolvedCode)
+        if (!subjectDetail || subjectDetail.dataType === 'string') return
+
+        const existing = subjectMap.get(resolvedCode)
+        if (!existing || subject.subjectCode === resolvedCode) {
+          subjectMap.set(resolvedCode, {
+            marks: subject.marks || 0,
+            maxMarks: correctMaxMarks,
+          })
+        }
+      })
+
+      const deduped = Array.from(subjectMap.values())
+      const totalObtained = deduped.reduce((sum, s) => sum + s.marks, 0)
+      const totalMax = deduped.reduce((sum, s) => sum + s.maxMarks, 0)
       const percentage = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0
 
       // Determine pass/fail (assuming 33% is passing)

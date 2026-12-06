@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { getSubjectById, resolveLegacySubjectCode } from '@/lib/subjects'
-import { allTerms } from '@/lib/terms'
+import { allTerms, getTermsForClass } from '@/lib/terms'
 
 export async function GET(request: NextRequest) {
   try {
@@ -230,7 +230,14 @@ export async function GET(request: NextRequest) {
       const st = assignedStudentMap.get(record.studentId)
       if (!st) continue
 
+      const termMaxMarksMap = new Map(
+        getTermsForClass(st.class).map((t) => [t.name, t.maxMarks])
+      )
+
       for (const term of record.terms) {
+        const correctMaxMarks = termMaxMarksMap.get(term.name) || 100
+        const dedupedTermSubjects = new Map<string, { marks: number; maxMarks: number }>()
+
         for (const subj of term.subjects) {
           const resolvedCode = resolveLegacySubjectCode(st.class, subj.subjectCode, {
             secondLanguageSubject: st.secondLanguageSubject,
@@ -247,10 +254,20 @@ export async function GET(request: NextRequest) {
           if (!matchesPair) continue
 
           const subjectDetail = getSubjectById(st.class, resolvedCode)
-          if (!subjectDetail || subjectDetail.dataType === 'string' || subj.maxMarks <= 0) {
+          if (!subjectDetail || subjectDetail.dataType === 'string' || correctMaxMarks <= 0) {
             continue
           }
 
+          const existing = dedupedTermSubjects.get(resolvedCode)
+          if (!existing || subj.subjectCode === resolvedCode) {
+            dedupedTermSubjects.set(resolvedCode, {
+              marks: subj.marks,
+              maxMarks: correctMaxMarks,
+            })
+          }
+        }
+
+        for (const subj of dedupedTermSubjects.values()) {
           const pct = (subj.marks / subj.maxMarks) * 100
           const current = termTotals.get(term.name) || { sumPct: 0, count: 0 }
           current.sumPct += pct

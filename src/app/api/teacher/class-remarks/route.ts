@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { getTermsForClass } from '@/lib/terms'
+import { resolveLegacySubjectCode } from '@/lib/subjects'
 type StudentRow = {
   id: string
   class: string
@@ -132,8 +134,15 @@ export async function GET(request: NextRequest) {
       },
       select: {
         id: true,
+        secondLanguageSubject: true,
+        thirdLanguageSubject: true,
+        sixthSubject: true,
       },
     })
+
+    const studentMap = new Map(students.map((s) => [s.id, s]))
+    const termConfig = getTermsForClass(classParam).find((t) => t.name === term)
+    const correctMaxMarks = termConfig?.maxMarks || 100
 
     // Get academic records for the teacher's students.
     const academicRecords: AcademicRecordRow[] = await prisma.academicRecord.findMany({
@@ -150,15 +159,33 @@ export async function GET(request: NextRequest) {
         const termRecord = findBestTermRecord(terms, term)
         if (!termRecord) return null
 
+        const st = studentMap.get(record.studentId)
+        const subjectMap = new Map<
+          string,
+          { subjectCode: string; marks: number; maxMarks: number; grade: string | null | undefined }
+        >()
+
+        termRecord.subjects.forEach((subject) => {
+          const resolvedCode = resolveLegacySubjectCode(classParam, subject.subjectCode, {
+            secondLanguageSubject: st?.secondLanguageSubject,
+            thirdLanguageSubject: st?.thirdLanguageSubject,
+            sixthSubject: st?.sixthSubject,
+          })
+          const existing = subjectMap.get(resolvedCode)
+          if (!existing || subject.subjectCode === resolvedCode) {
+            subjectMap.set(resolvedCode, {
+              subjectCode: resolvedCode,
+              marks: subject.marks,
+              maxMarks: correctMaxMarks,
+              grade: subject.grade,
+            })
+          }
+        })
+
         return {
           studentId: record.studentId,
           remarks: termRecord.teacherRemarks || null,
-          subjects: termRecord.subjects.map((subject) => ({
-            subjectCode: subject.subjectCode,
-            marks: subject.marks,
-            maxMarks: subject.maxMarks,
-            grade: subject.grade,
-          })),
+          subjects: Array.from(subjectMap.values()),
         }
       })
       .filter(Boolean)
