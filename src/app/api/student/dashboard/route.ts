@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getStudentYearRecords } from '@/lib/academic-records'
 import { calculateGrade } from '@/lib/calculations'
 import { getSubjectById, resolveLegacySubjectCode } from '@/lib/subjects'
-import { allTerms } from '@/lib/terms'
+import { allTerms, getTermsForClass } from '@/lib/terms'
 
 export async function GET(request: NextRequest) {
   try {
@@ -64,6 +64,18 @@ export async function GET(request: NextRequest) {
 
     const publishedTermNames = new Set(publishedReports.map((r) => r.term))
     const isFinalTermPublished = publishedTermNames.has('Final Term')
+    const termConfigs = getTermsForClass(student.class)
+    const termMaxMarksMap = new Map(termConfigs.map((t) => [t.name, t.maxMarks]))
+    const choices = {
+      secondLanguageSubject: student.secondLanguageSubject,
+      thirdLanguageSubject: student.thirdLanguageSubject,
+      sixthSubject: student.sixthSubject,
+    }
+
+    const deduplicatedSubjectsByTerm = new Map<
+      string,
+      Array<{ code: string; name: string; marks: number; maxMarks: number }>
+    >()
 
     const termStatuses = allTerms.map((termName) => {
       const isTermPublished = publishedTermNames.has(termName)
@@ -93,22 +105,34 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      let totalObtained = 0
-      let totalMax = 0
+      const correctMaxMarks = termMaxMarksMap.get(termName) || 100
+      const subjectMap = new Map<
+        string,
+        { code: string; name: string; marks: number; maxMarks: number }
+      >()
 
       termRecord.subjects.forEach((subject) => {
-        const resolvedCode = resolveLegacySubjectCode(student.class, subject.subjectCode, {
-          secondLanguageSubject: student.secondLanguageSubject,
-          thirdLanguageSubject: student.thirdLanguageSubject,
-          sixthSubject: student.sixthSubject,
-        })
+        const resolvedCode = resolveLegacySubjectCode(student.class, subject.subjectCode, choices)
         const subjectDetail = getSubjectById(student.class, resolvedCode)
-        if (subjectDetail && subjectDetail.dataType !== 'string') {
-          totalObtained += subject.marks
-          totalMax += subject.maxMarks
+        if (!subjectDetail || subjectDetail.dataType === 'string') return
+
+        const current = subjectMap.get(resolvedCode)
+        const prefersCurrent = subject.subjectCode === resolvedCode
+        if (!current || prefersCurrent) {
+          subjectMap.set(resolvedCode, {
+            code: resolvedCode,
+            name: subjectDetail.name,
+            marks: subject.marks,
+            maxMarks: correctMaxMarks,
+          })
         }
       })
 
+      const dedupedSubjects = Array.from(subjectMap.values())
+      deduplicatedSubjectsByTerm.set(termName, dedupedSubjects)
+
+      const totalObtained = dedupedSubjects.reduce((sum, s) => sum + s.marks, 0)
+      const totalMax = dedupedSubjects.reduce((sum, s) => sum + s.maxMarks, 0)
       const percentage = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0
       const grade = totalMax > 0 ? calculateGrade(percentage) : '-'
 
@@ -136,30 +160,22 @@ export async function GET(request: NextRequest) {
       grade: string
     }> = []
 
-    if (latestPublishedWithMarks && yearRecord && !student.isResultBlocked) {
-      const termRecord = yearRecord.terms.find((t) => t.name === latestPublishedWithMarks.term)
-      if (termRecord) {
-        for (const subject of termRecord.subjects) {
-          const resolvedCode = resolveLegacySubjectCode(student.class, subject.subjectCode, {
-            secondLanguageSubject: student.secondLanguageSubject,
-            thirdLanguageSubject: student.thirdLanguageSubject,
-            sixthSubject: student.sixthSubject,
+    if (latestPublishedWithMarks && !student.isResultBlocked) {
+      const latestSubjects = deduplicatedSubjectsByTerm.get(latestPublishedWithMarks.term) || []
+      for (const subject of latestSubjects) {
+        if (subject.maxMarks > 0) {
+          const pct = (subject.marks / subject.maxMarks) * 100
+          subjectBreakdown.push({
+            code: subject.code,
+            name: subject.name,
+            marks: subject.marks,
+            maxMarks: subject.maxMarks,
+            percentage: Math.round(pct * 10) / 10,
+            grade: calculateGrade(pct),
           })
-          const subjectDetail = getSubjectById(student.class, resolvedCode)
-          if (subjectDetail && subjectDetail.dataType !== 'string' && subject.maxMarks > 0) {
-            const pct = (subject.marks / subject.maxMarks) * 100
-            subjectBreakdown.push({
-              code: resolvedCode,
-              name: subjectDetail.name,
-              marks: subject.marks,
-              maxMarks: subject.maxMarks,
-              percentage: Math.round(pct * 10) / 10,
-              grade: calculateGrade(pct),
-            })
-          }
         }
-        subjectBreakdown.sort((a, b) => b.percentage - a.percentage)
       }
+      subjectBreakdown.sort((a, b) => b.percentage - a.percentage)
     }
 
     const latestTermSummary = latestPublishedWithMarks
