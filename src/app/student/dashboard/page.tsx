@@ -182,18 +182,6 @@ export default function StudentDashboard() {
                     <Calendar className="h-3 w-3 mr-1" />
                     {data.student.academicYear}
                   </Badge>
-                  {showPromotionBadge && (
-                    <Badge
-                      className={
-                        data.student.promotionStatus === 'PROMOTED'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-50'
-                          : 'bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-50'
-                      }
-                    >
-                      <CheckCircle2 className="h-3 w-3 mr-1" />
-                      {data.student.promotionStatus}
-                    </Badge>
-                  )}
                 </div>
               </div>
             </div>
@@ -214,7 +202,7 @@ export default function StudentDashboard() {
           className={`py-0 shadow-xs ${
             data.student.promotionStatus === 'PROMOTED'
               ? 'border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50/70'
-              : 'border-orange-200 bg-gradient-to-r from-orange-50 to-amber-50/70'
+              : 'border-slate-300 bg-white'
           }`}
         >
           <CardContent className="p-5 sm:p-6">
@@ -224,7 +212,7 @@ export default function StudentDashboard() {
                   className={`p-3 rounded-xl shrink-0 ${
                     data.student.promotionStatus === 'PROMOTED'
                       ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-orange-100 text-orange-700'
+                      : 'bg-slate-100 text-slate-900'
                   }`}
                 >
                   {data.student.promotionStatus === 'PROMOTED' ? (
@@ -238,7 +226,7 @@ export default function StudentDashboard() {
                     className={`text-xs font-semibold uppercase tracking-wider ${
                       data.student.promotionStatus === 'PROMOTED'
                         ? 'text-emerald-700'
-                        : 'text-orange-700'
+                        : 'text-slate-700'
                     }`}
                   >
                     Final Term Result &bull; Promotion Status
@@ -247,7 +235,7 @@ export default function StudentDashboard() {
                     className={`text-xl sm:text-2xl font-bold mt-0.5 ${
                       data.student.promotionStatus === 'PROMOTED'
                         ? 'text-emerald-950'
-                        : 'text-orange-950'
+                        : 'text-black'
                     }`}
                   >
                     {data.student.promotionStatus === 'PROMOTED'
@@ -264,7 +252,7 @@ export default function StudentDashboard() {
                     className={`text-xs sm:text-sm mt-1 ${
                       data.student.promotionStatus === 'PROMOTED'
                         ? 'text-emerald-800'
-                        : 'text-orange-800'
+                        : 'text-slate-800'
                     }`}
                   >
                     {data.student.promotionStatus === 'PROMOTED'
@@ -279,7 +267,7 @@ export default function StudentDashboard() {
                 className={
                   data.student.promotionStatus === 'PROMOTED'
                     ? 'bg-emerald-600 hover:bg-emerald-700 text-white shrink-0'
-                    : 'bg-orange-600 hover:bg-orange-700 text-white shrink-0'
+                    : 'bg-slate-900 hover:bg-slate-800 text-white shrink-0'
                 }
               >
                 <Link
