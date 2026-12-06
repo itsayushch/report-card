@@ -12,20 +12,29 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const classTeachers = await prisma.classTeacher.findMany({
-      include: {
-        teacher: {
+    const rawClassTeachers = await prisma.classTeacher.findMany({
+      orderBy: {
+        class: 'asc',
+      },
+    })
+
+    const teacherIds = Array.from(new Set(rawClassTeachers.map((ct) => ct.teacherId)))
+    const teachers = teacherIds.length
+      ? await prisma.teacher.findMany({
+          where: { id: { in: teacherIds } },
           select: {
             id: true,
             name: true,
             email: true,
           },
-        },
-      },
-      orderBy: {
-        class: 'asc',
-      },
-    })
+        })
+      : []
+
+    const teacherById = new Map(teachers.map((t) => [t.id, t]))
+    const classTeachers = rawClassTeachers.map((ct) => ({
+      ...ct,
+      teacher: teacherById.get(ct.teacherId) || null,
+    }))
 
     return NextResponse.json({ classTeachers })
   } catch (error) {

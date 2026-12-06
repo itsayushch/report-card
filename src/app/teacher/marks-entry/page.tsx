@@ -1013,9 +1013,9 @@ export default function MarksEntryPage() {
                     )}
                   </div>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                   {loading ? (
-                    <div className="space-y-4">
+                    <div className="p-4 sm:p-6 space-y-4">
                       <div className="border rounded-lg overflow-hidden">
                         <div className="border-b bg-muted/50 p-4">
                           <div className="grid grid-cols-5 gap-4">
@@ -1046,7 +1046,7 @@ export default function MarksEntryPage() {
                   ) : (
                     <>
                       {/* Mobile view - Cards */}
-                      <div className="block md:hidden space-y-3">
+                      <div className="block md:hidden p-4 space-y-3">
                         {[...students]
                           .sort((a, b) => a.name.localeCompare(b.name))
                           .map((student) => {
@@ -1178,7 +1178,7 @@ export default function MarksEntryPage() {
                       </div>
 
                       {/* Desktop view - Table */}
-                      <div className="hidden md:block overflow-x-auto">
+                      <div className="hidden md:block border-t border-slate-200 overflow-x-auto">
                         <Table>
                           <TableHeader>
                             <TableRow>

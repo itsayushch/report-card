@@ -37,6 +37,17 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    // Check if Final Term results are already published for this class & year
+    const finalTermPublish = await prisma.reportPublish.findFirst({
+      where: {
+        class: classTeacherAssignment.class,
+        OR: [{ section: null }, { section: { isSet: false } }],
+        term: 'Final Term',
+        academicYear,
+        isPublished: true,
+      },
+    })
+
     // Fetch students from the assigned class
     const students = await prisma.student.findMany({
       where: {
@@ -157,7 +168,10 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    return NextResponse.json(studentsWithMarks)
+    return NextResponse.json({
+      students: studentsWithMarks,
+      isFinalTermPublished: Boolean(finalTermPublish),
+    })
   } catch (error) {
     console.error('Error fetching eligible students:', error)
     return NextResponse.json(

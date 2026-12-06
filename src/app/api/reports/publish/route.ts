@@ -64,10 +64,31 @@ export async function POST(request: NextRequest) {
         })
     
 
+    // Auto-promote all non-detained (PENDING) students when Final Term is published
+    let autoPromotedCount = 0
+    if (term === 'Final Term') {
+      const promoteResult = await prisma.student.updateMany({
+        where: {
+          class: className,
+          academicYear,
+          status: 'ACTIVE',
+          promotionStatus: 'PENDING',
+        },
+        data: {
+          promotionStatus: 'PROMOTED',
+        },
+      })
+      autoPromotedCount = promoteResult.count
+    }
+
     return NextResponse.json({
       success: true,
-      message: 'Reports published successfully',
+      message:
+        term === 'Final Term' && autoPromotedCount > 0
+          ? `Reports published successfully (${autoPromotedCount} student(s) automatically promoted)`
+          : 'Reports published successfully',
       data: publishRecord,
+      autoPromotedCount,
     })
   } catch (error) {
     console.error('Publish reports error:', error)
@@ -116,6 +137,21 @@ export async function DELETE(request: NextRequest) {
         publishedById: null,
       },
     })
+
+    // Revert auto-promoted students back to PENDING when Final Term is unpublished (keep DETAINED)
+    if (term === 'Final Term') {
+      await prisma.student.updateMany({
+        where: {
+          class: className,
+          academicYear,
+          status: 'ACTIVE',
+          promotionStatus: 'PROMOTED',
+        },
+        data: {
+          promotionStatus: 'PENDING',
+        },
+      })
+    }
 
     return NextResponse.json({
       success: true,

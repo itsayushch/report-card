@@ -418,13 +418,14 @@ export default function ReportPublishPage() {
               )}
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-0">
             {loading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
               </div>
             ) : (
-              <Table>
+              <div className="border-t border-slate-200 overflow-hidden">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-12">
@@ -514,6 +515,7 @@ export default function ReportPublishPage() {
                   })}
                 </TableBody>
               </Table>
+              </div>
             )}
           </CardContent>
         </Card>

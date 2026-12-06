@@ -184,9 +184,9 @@ export default function TeachersPage() {
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {isLoading ? (
-            <div className="space-y-4">
+            <div className="p-4 sm:p-6 space-y-4">
               <div className="border rounded-lg overflow-hidden">
                 <div className="border-b bg-muted/50 p-4">
                   <div className="grid grid-cols-5 gap-4">
@@ -223,10 +223,10 @@ export default function TeachersPage() {
               </div>
             </div>
           ) : (
-            <div className="border rounded-lg overflow-hidden shadow-sm">
+            <div className="border-t border-slate-200 overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-gray-50 hover:bg-gray-50">
+                  <TableRow className="hover:bg-transparent">
                     <TableHead className="font-semibold">Name</TableHead>
                     <TableHead className="font-semibold">Contact</TableHead>
                     <TableHead className="font-semibold">Class-Subject Pairs</TableHead>

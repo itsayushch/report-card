@@ -158,9 +158,9 @@ export default function AcademicYearsPage() {
           <CardTitle>All Academic Years ({academicYears.length})</CardTitle>
           <CardDescription>Manage academic years and set active year</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {isLoading ? (
-            <div className="space-y-4">
+            <div className="p-4 sm:p-6 space-y-4">
               <div className="border rounded-lg overflow-hidden">
                 <div className="border-b bg-muted/50 p-4">
                   <div className="grid grid-cols-6 gap-4">
@@ -194,7 +194,7 @@ export default function AcademicYearsPage() {
               </div>
             </div>
           ) : (
-            <div className="border rounded-lg overflow-hidden">
+            <div className="border-t border-slate-200 overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow>

@@ -278,8 +278,8 @@ export default function StudentImportPage() {
               Review the data before importing
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="border rounded-lg overflow-auto max-h-96">
+          <CardContent className="p-0">
+            <div className="border-t border-slate-200 overflow-auto max-h-96">
               <Table>
                 <TableHeader>
                   <TableRow>

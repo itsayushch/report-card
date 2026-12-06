@@ -222,7 +222,7 @@ export default function SectionsPage() {
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="px-0 sm:px-6">
+        <CardContent className="p-0">
           {loading ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

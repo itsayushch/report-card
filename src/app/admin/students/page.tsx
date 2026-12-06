@@ -406,6 +406,17 @@ export default function StudentsPage() {
     )
   }
 
+  const handleSelectMany = (ids: string[], selected: boolean) => {
+    setAllMatchingSelected(false)
+    setSelectedStudents((prev) => {
+      if (selected) {
+        return Array.from(new Set([...prev, ...ids]))
+      }
+      const idSet = new Set(ids)
+      return prev.filter((id) => !idSet.has(id))
+    })
+  }
+
   const handleToggleResultAccess = async (student: Student) => {
     const nextBlocked = !student.isResultBlocked
     try {
@@ -598,9 +609,9 @@ export default function StudentsPage() {
             )}
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="p-0">
           {/* Filters */}
-          <div className="pb-4 border-b">
+          <div className="px-4 sm:px-6 pb-4 border-b border-slate-200">
             <StudentFilters
               search={search}
               classFilter={classFilter}
@@ -630,7 +641,7 @@ export default function StudentsPage() {
           {/* Table */}
           {isLoading ? (
             <div className="space-y-4">
-              <div className="border rounded-lg overflow-hidden">
+              <div className="overflow-hidden">
                 <div className="border-b bg-muted/50 p-4">
                   <div className="grid grid-cols-6 gap-4">
                     <Skeleton className="h-4 w-20" />
@@ -668,7 +679,7 @@ export default function StudentsPage() {
           ) : (
             <>
               {(allLoadedSelected || allMatchingSelected) && pagination.total > students.length && (
-                <div className="rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                <div className="mx-4 sm:mx-6 mt-3 rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
                   {allMatchingSelected ? (
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <span>All {pagination.total} students matching the current filters are selected.</span>
@@ -711,6 +722,7 @@ export default function StudentsPage() {
                 selectedStudents={selectedStudents}
                 allMatchingSelected={allMatchingSelected}
                 onSelectStudent={handleSelectStudent}
+                onSelectMany={handleSelectMany}
                 onSelectAll={handleSelectAll}
               />
 

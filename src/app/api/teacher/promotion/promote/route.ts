@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { getNextClass } from '@/lib/calculations'
 import { PromotionStatus } from '@prisma/client'
 
-// POST - Promote or detain students (for the class teacher's assigned class)
+// POST - Detain or un-detain students (for the class teacher's assigned class)
 export async function POST(request: NextRequest) {
   try {
     const session = await auth()
@@ -16,7 +15,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { studentIds, action, academicYear } = body as {
       studentIds: string[]
-      action: 'PROMOTE' | 'DETAIN' | 'UNPROMOTE'
+      action: 'DETAIN' | 'UNDETAIN' | 'UNPROMOTE'
       academicYear: string
     }
 
@@ -27,7 +26,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (action !== 'PROMOTE' && action !== 'DETAIN' && action !== 'UNPROMOTE') {
+    if (action !== 'DETAIN' && action !== 'UNDETAIN' && action !== 'UNPROMOTE') {
       return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
     }
 
@@ -76,13 +75,28 @@ export async function POST(request: NextRequest) {
     const studentsById = new Map(students.map(student => [student.id, student]))
     const validStudentIds = studentIds.filter(studentId => studentsById.has(studentId))
 
+    // If un-detaining, restore to PROMOTED if Final Term is already published, else PENDING
+    let nextStatus: PromotionStatus = PromotionStatus.DETAINED
+    let isFinalTermPublished = false
+
+    if (action === 'UNDETAIN' || action === 'UNPROMOTE') {
+      const finalTermPublish = await prisma.reportPublish.findFirst({
+        where: {
+          class: classTeacherAssignment.class,
+          OR: [{ section: null }, { section: { isSet: false } }],
+          term: 'Final Term',
+          academicYear,
+          isPublished: true,
+        },
+      })
+      isFinalTermPublished = Boolean(finalTermPublish)
+      nextStatus = isFinalTermPublished
+        ? PromotionStatus.PROMOTED
+        : PromotionStatus.PENDING
+    }
+
     const updateData = {
-      promotionStatus:
-        action === 'PROMOTE'
-          ? PromotionStatus.PROMOTED
-          : action === 'DETAIN'
-            ? PromotionStatus.DETAINED
-            : PromotionStatus.PENDING,
+      promotionStatus: nextStatus,
     }
 
     if (validStudentIds.length > 0) {
@@ -110,7 +124,12 @@ export async function POST(request: NextRequest) {
 
     const successCount = results.filter((r) => r.success).length
 
-    const actionMessage = action === 'PROMOTE' ? 'promoted' : action === 'DETAIN' ? 'detained' : 'moved back to pending'
+    const actionMessage =
+      action === 'DETAIN'
+        ? 'detained'
+        : isFinalTermPublished
+          ? 'un-detained and marked as promoted'
+          : 'un-detained and set to auto-promote'
 
     return NextResponse.json({
       success: true,

@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useState, useEffect, useRef } from 'react'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -10,12 +10,22 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  isInteractiveRowTarget,
 } from '@/components/ui/table'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from 'sonner'
-import { Loader2, TrendingUp, TrendingDown, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react'
+import {
+  Loader2,
+  TrendingUp,
+  TrendingDown,
+  CheckCircle2,
+  AlertCircle,
+  ExternalLink,
+  Info,
+  X,
+} from 'lucide-react'
 import { formatClass, formatClassSection } from '@/lib/class-utils'
 import Link from 'next/link'
 import {
@@ -42,21 +52,53 @@ interface Student {
   result: string
 }
 
+interface ClassTeacherInfo {
+  isClassTeacher: boolean
+  class?: string
+  section?: string | null
+  message?: string
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0][0].toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
 export default function TeacherPromotionPage() {
-  const [classTeacherInfo, setClassTeacherInfo] = useState<{
-    isClassTeacher: boolean
-    class?: string
-    section?: string | null
-    message?: string
-  } | null>(null)
+  const [classTeacherInfo, setClassTeacherInfo] = useState<ClassTeacherInfo | null>(null)
   const [activeAcademicYear, setActiveAcademicYear] = useState<string>('')
+  const [isFinalTermPublished, setIsFinalTermPublished] = useState(false)
   const [students, setStudents] = useState<Student[]>([])
   const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [processing, setProcessing] = useState(false)
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
-  const [confirmAction, setConfirmAction] = useState<'PROMOTE' | 'DETAIN' | 'UNPROMOTE'>('PROMOTE')
-  const [activeTab, setActiveTab] = useState('not-promoted')
+  const [confirmAction, setConfirmAction] = useState<'DETAIN' | 'UNDETAIN'>('DETAIN')
+  const [activeTab, setActiveTab] = useState('promoting')
+  const lastAnchorRef = useRef<{ index: number; selected: boolean } | null>(null)
+  const shiftPressedRef = useRef(false)
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') shiftPressedRef.current = true
+    }
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') shiftPressedRef.current = false
+    }
+    const handleBlur = () => {
+      shiftPressedRef.current = false
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
+    window.addEventListener('blur', handleBlur)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
+      window.removeEventListener('blur', handleBlur)
+    }
+  }, [])
 
   useEffect(() => {
     checkClassTeacherStatus()
@@ -65,12 +107,13 @@ export default function TeacherPromotionPage() {
   const checkClassTeacherStatus = async () => {
     try {
       setLoading(true)
-      
-      // First, get the active academic year
+
       const yearResponse = await fetch('/api/academic-years')
       const yearData = await yearResponse.json()
-      const activeYear = yearData.academicYears?.find((y: any) => y.isActive)
-      
+      const activeYear = yearData.academicYears?.find(
+        (y: { isActive: boolean; year: string }) => y.isActive
+      )
+
       if (!activeYear) {
         setClassTeacherInfo({
           isClassTeacher: false,
@@ -81,16 +124,14 @@ export default function TeacherPromotionPage() {
 
       setActiveAcademicYear(activeYear.year)
 
-      // Check class teacher status
       const response = await fetch('/api/teacher/class-teacher-status')
       const data = await response.json()
       setClassTeacherInfo(data)
 
-      // If they are a class teacher, fetch their students
       if (data.isClassTeacher) {
-        fetchEligibleStudents(activeYear.year)
+        await fetchEligibleStudents(activeYear.year)
       }
-    } catch (error) {
+    } catch {
       toast.error('Failed to check class teacher status')
     } finally {
       setLoading(false)
@@ -98,78 +139,98 @@ export default function TeacherPromotionPage() {
   }
 
   const fetchEligibleStudents = async (academicYear: string) => {
-    setLoading(true)
     setSelectedStudents(new Set())
+    lastAnchorRef.current = null
     try {
       const response = await fetch(
         `/api/teacher/promotion/eligible?academicYear=${academicYear}`
       )
-      
+
       if (!response.ok) {
         throw new Error('Failed to fetch students')
       }
-      
+
       const data = await response.json()
-      setStudents(Array.isArray(data) ? data : [])
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to fetch students')
+      setStudents(Array.isArray(data.students) ? data.students : [])
+      setIsFinalTermPublished(Boolean(data.isFinalTermPublished))
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to fetch students'
+      toast.error(message)
       setStudents([])
-    } finally {
-      setLoading(false)
     }
   }
 
-  const toggleStudent = (studentId: string) => {
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab)
+    setSelectedStudents(new Set())
+    lastAnchorRef.current = null
+  }
+
+  const handleRowSelection = (
+    list: Student[],
+    index: number,
+    studentId: string,
+    currentlySelected: boolean,
+    shiftKey: boolean
+  ) => {
     const newSelected = new Set(selectedStudents)
-    if (newSelected.has(studentId)) {
-      newSelected.delete(studentId)
+    const isShift = shiftKey || shiftPressedRef.current
+
+    if (isShift) {
+      const anchorIndex =
+        lastAnchorRef.current !== null && lastAnchorRef.current.index < list.length
+          ? lastAnchorRef.current.index
+          : 0
+      const anchorSelected =
+        lastAnchorRef.current !== null ? lastAnchorRef.current.selected : true
+      const start = Math.min(anchorIndex, index)
+      const end = Math.max(anchorIndex, index)
+      for (let i = start; i <= end; i++) {
+        if (anchorSelected) {
+          newSelected.add(list[i].id)
+        } else {
+          newSelected.delete(list[i].id)
+        }
+      }
+      if (lastAnchorRef.current === null) {
+        lastAnchorRef.current = { index: anchorIndex, selected: anchorSelected }
+      }
     } else {
-      newSelected.add(studentId)
+      const nextSelected = !currentlySelected
+      if (nextSelected) {
+        newSelected.add(studentId)
+      } else {
+        newSelected.delete(studentId)
+      }
+      lastAnchorRef.current = { index, selected: nextSelected }
     }
+
     setSelectedStudents(newSelected)
   }
 
   const toggleAll = (filteredStudents: Student[]) => {
-    const filteredIds = filteredStudents.map(s => s.id)
-    const allSelected = filteredIds.every(id => selectedStudents.has(id))
-    
+    const filteredIds = filteredStudents.map((s) => s.id)
+    const allSelected = filteredIds.every((id) => selectedStudents.has(id))
+
     if (allSelected) {
       const newSet = new Set(selectedStudents)
-      filteredIds.forEach(id => newSet.delete(id))
+      filteredIds.forEach((id) => newSet.delete(id))
       setSelectedStudents(newSet)
     } else {
       setSelectedStudents(new Set([...selectedStudents, ...filteredIds]))
     }
   }
 
-  const handlePromote = () => {
+  const openConfirmDialog = (action: 'DETAIN' | 'UNDETAIN') => {
     if (selectedStudents.size === 0) {
       toast.error('Please select at least one student')
       return
     }
-    setConfirmAction('PROMOTE')
+    setConfirmAction(action)
     setShowConfirmDialog(true)
   }
 
-  const handleDetain = () => {
-    if (selectedStudents.size === 0) {
-      toast.error('Please select at least one student')
-      return
-    }
-    setConfirmAction('DETAIN')
-    setShowConfirmDialog(true)
-  }
-
-  const handleUnpromote = () => {
-    if (selectedStudents.size === 0) {
-      toast.error('Please select at least one student')
-      return
-    }
-    setConfirmAction('UNPROMOTE')
-    setShowConfirmDialog(true)
-  }
-
-  const confirmPromotion = async () => {
+  const confirmPromotionAction = async () => {
     setProcessing(true)
     try {
       const response = await fetch('/api/teacher/promotion/promote', {
@@ -185,19 +246,20 @@ export default function TeacherPromotionPage() {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to process promotion')
+        throw new Error(data.error || 'Failed to update promotion status')
       }
 
       toast.success(data.message)
       setShowConfirmDialog(false)
       setSelectedStudents(new Set())
-      
-      // Refresh the student list
+
       if (activeAcademicYear) {
-        fetchEligibleStudents(activeAcademicYear)
+        await fetchEligibleStudents(activeAcademicYear)
       }
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to process promotion')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Failed to update promotion status'
+      toast.error(message)
     } finally {
       setProcessing(false)
     }
@@ -206,11 +268,23 @@ export default function TeacherPromotionPage() {
   const getResultBadge = (result: string) => {
     switch (result) {
       case 'PASS':
-        return <Badge className="bg-green-500">Pass</Badge>
+        return (
+          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
+            Pass
+          </span>
+        )
       case 'FAIL':
-        return <Badge variant="destructive">Fail</Badge>
+        return (
+          <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 border border-red-200">
+            Fail
+          </span>
+        )
       case 'NO_MARKS':
-        return <Badge variant="secondary">No Marks</Badge>
+        return (
+          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 border border-slate-200">
+            No Marks
+          </span>
+        )
       default:
         return <Badge variant="outline">{result}</Badge>
     }
@@ -219,11 +293,26 @@ export default function TeacherPromotionPage() {
   const getPromotionStatusBadge = (status: string) => {
     switch (status) {
       case 'PROMOTED':
-        return <Badge className="bg-blue-500">Promoted</Badge>
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 border border-blue-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+            Promoted
+          </span>
+        )
       case 'DETAINED':
-        return <Badge className="bg-orange-500">Detained</Badge>
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-medium text-orange-700 border border-orange-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+            Detained
+          </span>
+        )
       case 'PENDING':
-        return <Badge variant="outline">Pending</Badge>
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 border border-indigo-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+            Auto-Promote
+          </span>
+        )
       default:
         return <Badge variant="outline">{status}</Badge>
     }
@@ -261,57 +350,220 @@ export default function TeacherPromotionPage() {
     )
   }
 
-  // Filter students based on promotion status
-  const promotedStudents = students?.filter(s => s.promotionStatus === 'PROMOTED') || []
-  const detainedStudents = students?.filter(s => s.promotionStatus === 'DETAINED') || []
-  const notPromotedStudents = students?.filter(s => s.promotionStatus === 'PENDING') || []
+  const promotingStudents = students.filter((s) => s.promotionStatus !== 'DETAINED')
+  const detainedStudents = students.filter((s) => s.promotionStatus === 'DETAINED')
+
+  const renderStudentTable = (list: Student[]) => (
+    <div>
+      <p className="px-4 md:px-6 py-2.5 text-xs text-slate-500 border-y border-slate-100 bg-slate-50/40">
+        Tip: Click anywhere on a row to select, or Shift+click to select a range.
+      </p>
+      <div className="overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-12">
+                <Checkbox
+                  checked={list.length > 0 && list.every((s) => selectedStudents.has(s.id))}
+                  onCheckedChange={() => toggleAll(list)}
+                  aria-label="Select all students"
+                />
+              </TableHead>
+              <TableHead className="min-w-[100px]">Reg No</TableHead>
+              <TableHead className="min-w-[180px]">Student</TableHead>
+              <TableHead className="min-w-[90px]">Class</TableHead>
+              <TableHead className="min-w-[100px] hidden md:table-cell">Total Marks</TableHead>
+              <TableHead className="min-w-[100px]">Percentage</TableHead>
+              <TableHead className="min-w-[90px]">Result</TableHead>
+              <TableHead className="min-w-[120px]">Action</TableHead>
+              <TableHead className="min-w-[120px]">Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.map((student, index) => {
+              const isSelected = selectedStudents.has(student.id)
+
+              return (
+                <TableRow
+                  key={student.id}
+                  data-state={isSelected ? 'selected' : undefined}
+                  onMouseDown={(e) => {
+                    if (e.shiftKey) e.preventDefault()
+                  }}
+                  onClick={(e) => {
+                    if (isInteractiveRowTarget(e.target)) return
+                    handleRowSelection(list, index, student.id, isSelected, e.shiftKey)
+                  }}
+                  className="cursor-pointer select-none"
+                >
+                  <TableCell
+                    onMouseDown={(e) => {
+                      if (e.shiftKey || shiftPressedRef.current) e.preventDefault()
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleRowSelection(list, index, student.id, isSelected, e.shiftKey)
+                    }}
+                  >
+                    <Checkbox
+                      checked={isSelected}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleRowSelection(list, index, student.id, isSelected, e.shiftKey)
+                      }}
+                      onCheckedChange={() => {}}
+                      aria-label={`Select ${student.name}`}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
+                      {student.regNo}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700 border border-indigo-100">
+                        {getInitials(student.name)}
+                      </div>
+                      <span className="font-medium text-slate-900">{student.name}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="bg-white text-xs font-medium text-slate-700">
+                      {formatClass(student.class)}
+                      {student.section ? ` - ${student.section}` : ''}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell tabular-nums">
+                    {student.hasMarks ? (
+                      <span className="text-sm text-slate-700">
+                        {student.totalObtained}/{student.totalMax}
+                      </span>
+                    ) : (
+                      <span className="text-sm text-slate-400">No marks</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="tabular-nums">
+                    {student.hasMarks ? (
+                      <span className="text-xs md:text-sm font-semibold text-slate-900">
+                        {student.percentage.toFixed(2)}%
+                      </span>
+                    ) : (
+                      <span className="text-xs md:text-sm text-slate-400">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell>{getResultBadge(student.result)}</TableCell>
+                  <TableCell>
+                    {student.hasMarks ? (
+                      <Link
+                        href={`/result/${student.id}?year=${activeAcademicYear}&term=Final%20Term`}
+                        target="_blank"
+                      >
+                        <Button variant="outline" size="sm" className="gap-1 text-xs h-8">
+                          <ExternalLink className="h-3 w-3" />
+                          View Result
+                        </Button>
+                      </Link>
+                    ) : (
+                      <span className="text-xs text-slate-400">No result</span>
+                    )}
+                  </TableCell>
+                  <TableCell>{getPromotionStatusBadge(student.promotionStatus)}</TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="p-4 md:p-6 pb-24 space-y-6">
       <div className="space-y-2">
-        <h1 className="text-2xl md:text-3xl font-bold">Student Promotion</h1>
+        <h1 className="text-2xl md:text-3xl font-bold text-slate-900">Student Promotion</h1>
         <p className="text-sm md:text-base text-muted-foreground">
-          Manage promotions for your class: {formatClassSection(classTeacherInfo.class!, classTeacherInfo.section)}
+          Manage detentions for your class:{' '}
+          {formatClassSection(classTeacherInfo.class!, classTeacherInfo.section)}
         </p>
       </div>
 
-      <Card className="w-full">
-        <CardContent className="pt-4 md:pt-6 px-3 md:px-6">
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-3 h-auto">
-              <TabsTrigger value="not-promoted">
-                Pending ({notPromotedStudents.length})
-              </TabsTrigger>
-              <TabsTrigger value="promoted">
-                Promoted ({promotedStudents.length})
-              </TabsTrigger>
-              <TabsTrigger value="detained">
-                Detained ({detainedStudents.length})
-              </TabsTrigger>
-            </TabsList>
+      <Alert className="border-indigo-200 bg-indigo-50/50 text-indigo-950">
+        <Info className="h-4 w-4 text-indigo-600" />
+        <AlertDescription>
+          {isFinalTermPublished
+            ? 'Final Term results are published. All non-detained students have been marked as Promoted and will move to the next class when a new academic year is activated.'
+            : 'All non-detained students will be automatically promoted once the Final Term results are published. Select and detain only the students who should remain in the same class.'}
+        </AlertDescription>
+      </Alert>
 
-            {/* Not Promoted Tab */}
-            <TabsContent value="not-promoted" className="mt-4 md:mt-6">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+      <Card className="w-full border-slate-200 shadow-sm overflow-hidden">
+        <CardContent className="pt-4 md:pt-6 px-0 pb-0">
+          <Tabs value={activeTab} onValueChange={handleTabChange}>
+            <div className="px-4 md:px-6">
+              <TabsList className="grid w-full grid-cols-2 h-auto">
+                <TabsTrigger value="promoting">
+                  Promoting ({promotingStudents.length})
+                </TabsTrigger>
+                <TabsTrigger value="detained">
+                  Detained ({detainedStudents.length})
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            {/* Promoting Tab */}
+            <TabsContent value="promoting" className="mt-4 md:mt-6">
+              <div className="px-4 md:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
                 <div>
-                  <h3 className="text-base md:text-lg font-semibold">Students Pending Promotion</h3>
+                  <h3 className="text-base md:text-lg font-semibold text-slate-900">
+                    {isFinalTermPublished ? 'Promoted Students' : 'Students Scheduled for Promotion'}
+                  </h3>
                   <p className="text-xs md:text-sm text-muted-foreground">
-                    {selectedStudents.size} of {notPromotedStudents.length} selected • Marks shown are average of all 4 terms
+                    {selectedStudents.size} of {promotingStudents.length} selected • Marks shown are average of all 4 terms
                   </p>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                {promotingStudents.length > 0 && (
                   <Button
-                    variant="outline"
-                    onClick={handleDetain}
+                    variant="destructive"
+                    onClick={() => openConfirmDialog('DETAIN')}
                     disabled={selectedStudents.size === 0 || processing}
                     className="w-full sm:w-auto text-sm"
                     size="sm"
                   >
-                    <TrendingDown className="mr-2 h-4 w-4" />
+                    {processing ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <TrendingDown className="mr-2 h-4 w-4" />
+                    )}
                     Detain Selected
                   </Button>
+                )}
+              </div>
+              {promotingStudents.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <CheckCircle2 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p className="text-sm md:text-base">No students in the promotion list</p>
+                </div>
+              ) : (
+                renderStudentTable(promotingStudents)
+              )}
+            </TabsContent>
+
+            {/* Detained Tab */}
+            <TabsContent value="detained" className="mt-4 md:mt-6">
+              <div className="px-4 md:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+                <div>
+                  <h3 className="text-base md:text-lg font-semibold text-slate-900">
+                    Detained Students
+                  </h3>
+                  <p className="text-xs md:text-sm text-muted-foreground">
+                    {selectedStudents.size} of {detainedStudents.length} selected • These students will remain in the same class
+                  </p>
+                </div>
+                {detainedStudents.length > 0 && (
                   <Button
-                    onClick={handlePromote}
+                    variant="outline"
+                    onClick={() => openConfirmDialog('UNDETAIN')}
                     disabled={selectedStudents.size === 0 || processing}
                     className="w-full sm:w-auto text-sm"
                     size="sm"
@@ -321,313 +573,91 @@ export default function TeacherPromotionPage() {
                     ) : (
                       <TrendingUp className="mr-2 h-4 w-4" />
                     )}
-                    Promote Selected
-                  </Button>
-                </div>
-              </div>
-              {notPromotedStudents.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <CheckCircle2 className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p className="text-sm md:text-base">No students pending promotion in your class</p>
-                </div>
-              ) : (
-                <div className="rounded-md border overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-12">
-                          <Checkbox
-                            checked={notPromotedStudents.length > 0 && notPromotedStudents.every(s => selectedStudents.has(s.id))}
-                            onCheckedChange={() => toggleAll(notPromotedStudents)}
-                          />
-                        </TableHead>
-                        <TableHead className="min-w-[100px]">Reg No</TableHead>
-                        <TableHead className="min-w-[150px]">Name</TableHead>
-                        <TableHead className="min-w-[80px]">Class</TableHead>
-                        <TableHead className="min-w-[100px] hidden md:table-cell">Total Marks</TableHead>
-                        <TableHead className="min-w-[100px]">Overall Percentage</TableHead>
-                        <TableHead className="min-w-[120px]">Action</TableHead>
-                        <TableHead className="min-w-[100px]">Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {notPromotedStudents.map((student) => (
-                        <TableRow key={student.id}>
-                          <TableCell>
-                            <Checkbox
-                              checked={selectedStudents.has(student.id)}
-                              onCheckedChange={() => toggleStudent(student.id)}
-                            />
-                          </TableCell>
-                          <TableCell className="font-medium">{student.regNo}</TableCell>
-                          <TableCell>{student.name}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="text-xs">{formatClass(student.class)}</Badge>
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            {student.hasMarks ? (
-                              <span className="text-sm">
-                                {student.totalObtained}/{student.totalMax}
-                              </span>
-                            ) : (
-                              <span className="text-sm text-muted-foreground">No marks</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {student.hasMarks ? (
-                              <span className="text-xs md:text-sm font-medium">
-                                {student.percentage.toFixed(2)}%
-                              </span>
-                            ) : (
-                              <span className="text-xs md:text-sm text-muted-foreground">-</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {student.hasMarks ? (
-                              <Link href={`/result/${student.id}?year=${activeAcademicYear}&term=Final%20Term`} target="_blank">
-                                <Button variant="outline" size="sm" className="gap-1">
-                                  <ExternalLink className="h-3 w-3" />
-                                  View Result
-                                </Button>
-                              </Link>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">No result</span>
-                            )}
-                          </TableCell>
-                          <TableCell>{getPromotionStatusBadge(student.promotionStatus)}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </TabsContent>
-
-            {/* Promoted Tab */}
-            <TabsContent value="promoted" className="mt-4 md:mt-6">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-                <div>
-                  <h3 className="text-base md:text-lg font-semibold">Promoted Students</h3>
-                  <p className="text-xs md:text-sm text-muted-foreground">
-                    These students will be automatically moved to the next class when a new academic year is created • Marks shown are average of all 4 terms
-                  </p>
-                </div>
-                {promotedStudents.length > 0 && (
-                  <Button
-                    variant="outline"
-                    onClick={handleUnpromote}
-                    disabled={selectedStudents.size === 0 || processing}
-                    className="w-full sm:w-auto text-sm"
-                    size="sm"
-                  >
-                    <TrendingDown className="mr-2 h-4 w-4" />
-                    Un-promote Selected
-                  </Button>
-                )}
-              </div>
-              {promotedStudents.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <CheckCircle2 className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p className="text-sm md:text-base">No promoted students in your class</p>
-                </div>
-              ) : (
-                <div className="rounded-md border overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-12">
-                          <Checkbox
-                            checked={promotedStudents.length > 0 && promotedStudents.every(s => selectedStudents.has(s.id))}
-                            onCheckedChange={() => toggleAll(promotedStudents)}
-                          />
-                        </TableHead>
-                        <TableHead className="min-w-[100px]">Reg No</TableHead>
-                        <TableHead className="min-w-[150px]">Name</TableHead>
-                        <TableHead className="min-w-[80px]">Class</TableHead>
-                        <TableHead className="min-w-[100px] hidden md:table-cell">Total Marks</TableHead>
-                        <TableHead className="min-w-[100px]">Overall Percentage</TableHead>
-                        <TableHead className="min-w-[120px]">Action</TableHead>
-                        <TableHead className="min-w-[100px]">Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {promotedStudents.map((student) => (
-                        <TableRow key={student.id}>
-                          <TableCell>
-                            <Checkbox
-                              checked={selectedStudents.has(student.id)}
-                              onCheckedChange={() => toggleStudent(student.id)}
-                            />
-                          </TableCell>
-                          <TableCell className="font-medium">{student.regNo}</TableCell>
-                          <TableCell>{student.name}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="text-xs">{formatClass(student.class)}</Badge>
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            {student.hasMarks ? (
-                              <span className="text-sm">
-                                {student.totalObtained}/{student.totalMax}
-                              </span>
-                            ) : (
-                              <span className="text-sm text-muted-foreground">No marks</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {student.hasMarks ? (
-                              <span className="text-xs md:text-sm font-medium">
-                                {student.percentage.toFixed(2)}%
-                              </span>
-                            ) : (
-                              <span className="text-xs md:text-sm text-muted-foreground">-</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {student.hasMarks ? (
-                              <Link href={`/result/${student.id}?year=${activeAcademicYear}&term=Final%20Term`} target="_blank">
-                                <Button variant="outline" size="sm" className="gap-1 text-xs">
-                                  <ExternalLink className="h-3 w-3" />
-                                  View Result
-                                </Button>
-                              </Link>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">No result</span>
-                            )}
-                          </TableCell>
-                          <TableCell>{getPromotionStatusBadge(student.promotionStatus)}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </TabsContent>
-
-            {/* Detained Tab */}
-            <TabsContent value="detained" className="mt-4 md:mt-6">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-                <div>
-                  <h3 className="text-base md:text-lg font-semibold">Detained Students</h3>
-                  <p className="text-xs md:text-sm text-muted-foreground">
-                    These students will remain in the same class • Marks shown are average of all 4 terms
-                  </p>
-                </div>
-                {detainedStudents.length > 0 && (
-                  <Button
-                    variant="outline"
-                    onClick={handleUnpromote}
-                    disabled={selectedStudents.size === 0 || processing}
-                    className="w-full sm:w-auto text-sm"
-                    size="sm"
-                  >
-                    <TrendingUp className="mr-2 h-4 w-4" />
                     Un-detain Selected
                   </Button>
                 )}
               </div>
               {detainedStudents.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
+                <div className="text-center py-12 text-muted-foreground">
                   <CheckCircle2 className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p className="text-sm md:text-base">No detained students in your class</p>
                 </div>
               ) : (
-                <div className="rounded-md border overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-12">
-                          <Checkbox
-                            checked={detainedStudents.length > 0 && detainedStudents.every(s => selectedStudents.has(s.id))}
-                            onCheckedChange={() => toggleAll(detainedStudents)}
-                          />
-                        </TableHead>
-                        <TableHead className="min-w-[100px]">Reg No</TableHead>
-                        <TableHead className="min-w-[150px]">Name</TableHead>
-                        <TableHead className="min-w-[80px]">Class</TableHead>
-                        <TableHead className="min-w-[100px] hidden md:table-cell">Total Marks (All Terms)</TableHead>
-                        <TableHead className="min-w-[100px]">Overall Percentage</TableHead>
-                        <TableHead className="min-w-[120px]">Action</TableHead>
-                        <TableHead className="min-w-[100px]">Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {detainedStudents.map((student) => (
-                        <TableRow key={student.id}>
-                          <TableCell>
-                            <Checkbox
-                              checked={selectedStudents.has(student.id)}
-                              onCheckedChange={() => toggleStudent(student.id)}
-                            />
-                          </TableCell>
-                          <TableCell className="font-medium">{student.regNo}</TableCell>
-                          <TableCell className="font-medium">{student.name}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="text-xs">{formatClass(student.class)}</Badge>
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            {student.hasMarks ? (
-                              <span className="text-sm">
-                                {student.totalObtained}/{student.totalMax}
-                              </span>
-                            ) : (
-                              <span className="text-sm text-muted-foreground">No marks</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {student.hasMarks ? (
-                              <span className="text-xs md:text-sm font-medium">
-                                {student.percentage.toFixed(2)}%
-                              </span>
-                            ) : (
-                              <span className="text-xs md:text-sm text-muted-foreground">-</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {student.hasMarks ? (
-                              <Link href={`/result/${student.id}?year=${activeAcademicYear}&term=Final%20Term`} target="_blank">
-                                <Button variant="outline" size="sm" className="gap-1 text-xs">
-                                  <ExternalLink className="h-3 w-3" />
-                                  View Result
-                                </Button>
-                              </Link>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">No result</span>
-                            )}
-                          </TableCell>
-                          <TableCell>{getPromotionStatusBadge(student.promotionStatus)}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                renderStudentTable(detainedStudents)
               )}
             </TabsContent>
           </Tabs>
         </CardContent>
       </Card>
 
+      {/* Floating contextual bulk action bar */}
+      {selectedStudents.size > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-xl">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-900 px-4 py-3 text-white shadow-xl">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-indigo-500 px-2 text-xs font-semibold">
+                {selectedStudents.size}
+              </span>
+              <span className="text-sm font-medium">
+                student{selectedStudents.size === 1 ? '' : 's'} selected
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedStudents(new Set())}
+                className="text-slate-300 hover:text-white hover:bg-slate-800 h-8"
+              >
+                <X className="h-4 w-4 mr-1" />
+                Clear
+              </Button>
+              {activeTab === 'promoting' ? (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => openConfirmDialog('DETAIN')}
+                  disabled={processing}
+                  className="h-8"
+                >
+                  <TrendingDown className="h-4 w-4 mr-1.5" />
+                  Detain Selected
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => openConfirmDialog('UNDETAIN')}
+                  disabled={processing}
+                  className="bg-indigo-600 hover:bg-indigo-500 text-white h-8"
+                >
+                  <TrendingUp className="h-4 w-4 mr-1.5" />
+                  Un-detain Selected
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
         <DialogContent className="w-[95vw] max-w-md mx-auto">
           <DialogHeader>
             <DialogTitle className="text-lg md:text-xl">
-              Confirm {confirmAction === 'PROMOTE' ? 'Promotion' : confirmAction === 'DETAIN' ? 'Detention' : 'Status Change'}
+              Confirm {confirmAction === 'DETAIN' ? 'Detention' : 'Un-detain'}
             </DialogTitle>
             <DialogDescription className="text-sm">
-              Are you sure you want to {confirmAction === 'PROMOTE' ? 'promote' : confirmAction === 'DETAIN' ? 'detain' : 'move back to pending'}{' '}
+              Are you sure you want to{' '}
+              {confirmAction === 'DETAIN' ? 'detain' : 'un-detain'}{' '}
               {selectedStudents.size} student(s)?
-              {confirmAction === 'PROMOTE' && (
+              {confirmAction === 'DETAIN' ? (
                 <span className="block mt-2 font-medium">
-                  Students will be marked as promoted and automatically moved to the next class when a new academic year is created.
+                  Detained students will remain in the same class when the new academic year begins.
                 </span>
-              )}
-              {confirmAction === 'DETAIN' && (
+              ) : (
                 <span className="block mt-2 font-medium">
-                  Students will remain in the same class.
-                </span>
-              )}
-              {confirmAction === 'UNPROMOTE' && (
-                <span className="block mt-2 font-medium">
-                  Students will be moved back to pending status and can be promoted or detained again.
+                  {isFinalTermPublished
+                    ? 'These students will be marked as Promoted and will move to the next class when a new academic year begins.'
+                    : 'These students will be automatically promoted when Final Term results are published.'}
                 </span>
               )}
             </DialogDescription>
@@ -641,7 +671,12 @@ export default function TeacherPromotionPage() {
             >
               Cancel
             </Button>
-            <Button onClick={confirmPromotion} disabled={processing} className="w-full sm:w-auto">
+            <Button
+              variant={confirmAction === 'DETAIN' ? 'destructive' : 'default'}
+              onClick={confirmPromotionAction}
+              disabled={processing}
+              className="w-full sm:w-auto"
+            >
               {processing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Confirm
             </Button>

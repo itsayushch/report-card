@@ -345,8 +345,8 @@ export default function SubjectChoicesPage() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className='px-3 !important'>
-          <div className="space-y-3 md:hidden">
+        <CardContent className="p-0">
+          <div className="p-3 space-y-3 md:hidden">
             {students.length === 0 ? (
               <div className="rounded-lg border border-dashed p-6 text-center text-sm text-gray-500">
                 No students found
@@ -454,7 +454,7 @@ export default function SubjectChoicesPage() {
             )}
           </div>
 
-          <div className="hidden md:block border rounded-lg overflow-hidden">
+          <div className="hidden md:block border-t border-slate-200 overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
