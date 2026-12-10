@@ -160,7 +160,7 @@ export async function GET(request: NextRequest) {
       const totalObtained = Math.round(totalAveragePercentage)
       const totalMax = numericSubjectCount * 100
       const percentage = totalMax > 0 ? calculatePercentage(totalObtained, totalMax) : 0
-      const result = hasMarks ? (percentage >= 45 ? 'PASS' : 'FAIL') : 'NO_MARKS'
+      const result = hasMarks ? (percentage >= 40 ? 'PASS' : 'FAIL') : 'NO_MARKS'
 
       const effectivePromotionStatus =
         !finalTermPublish && student.promotionStatus === 'PROMOTED'

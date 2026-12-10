@@ -123,8 +123,8 @@ export default function TeacherDashboardPage() {
         { label: '90–100%', count: analytics.gradeBuckets.excellent, color: '#10b981' },
         { label: '75–89%', count: analytics.gradeBuckets.good, color: '#4f46e5' },
         { label: '60–74%', count: analytics.gradeBuckets.average, color: '#0ea5e9' },
-        { label: '45–59%', count: analytics.gradeBuckets.pass, color: '#f59e0b' },
-        { label: '< 45% (Needs Support)', count: analytics.gradeBuckets.support, color: '#ef4444' },
+        { label: '40–59%', count: analytics.gradeBuckets.pass, color: '#f59e0b' },
+        { label: '< 40% (Needs Support)', count: analytics.gradeBuckets.support, color: '#ef4444' },
       ]
     : []
 

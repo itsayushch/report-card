@@ -470,7 +470,7 @@ export default function StudentDashboard() {
                           ? 'bg-emerald-500'
                           : subj.percentage >= 60
                             ? 'bg-indigo-500'
-                            : subj.percentage >= 45
+                            : subj.percentage >= 40
                               ? 'bg-amber-500'
                               : 'bg-red-500'
 

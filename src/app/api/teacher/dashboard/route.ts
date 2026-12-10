@@ -220,8 +220,8 @@ export async function GET(request: NextRequest) {
       excellent: 0, // >= 90%
       good: 0,      // 75-89%
       average: 0,   // 60-74%
-      pass: 0,      // 45-59%
-      support: 0,   // < 45%
+      pass: 0,      // 40-59%
+      support: 0,   // < 40%
     }
     let totalPctSum = 0
     let totalGradedEntries = 0
@@ -280,7 +280,7 @@ export async function GET(request: NextRequest) {
           if (pct >= 90) gradeBuckets.excellent += 1
           else if (pct >= 75) gradeBuckets.good += 1
           else if (pct >= 60) gradeBuckets.average += 1
-          else if (pct >= 45) gradeBuckets.pass += 1
+          else if (pct >= 40) gradeBuckets.pass += 1
           else gradeBuckets.support += 1
         }
       }
