@@ -19,7 +19,7 @@ import { toast } from 'sonner'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 const fetchAcademicYearsData = async () => {
-  const response = await fetch('/api/academic-years')
+  const response = await fetch('/api/academic-years', { cache: 'no-store' })
   if (!response.ok) throw new Error('Failed to fetch academic years')
   const data = await response.json()
   return data.academicYears as AcademicYear[]

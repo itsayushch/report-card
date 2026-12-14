@@ -165,7 +165,7 @@ export default function LoginForm() {
           <div className="lg:hidden flex flex-col items-center mb-4 mt-2">
             <div className="bg-white rounded-full shadow-2xl p-4 mb-3">
               <Image unoptimized
-                src="/logo/small.png"
+                src="/logo/small-256.png"
                 alt="St. Helen's School Logo"
                 width={64}
                 height={64}

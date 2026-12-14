@@ -20,7 +20,7 @@ export async function GET() {
 
     return NextResponse.json(
       { academicYears: academicYearsWithTerms },
-      { headers: { 'Cache-Control': 'private, max-age=60, stale-while-revalidate=300' } }
+      { headers: { 'Cache-Control': 'private, max-age=60' } }
     )
   } catch (error) {
     console.error('Error fetching academic years:', error)

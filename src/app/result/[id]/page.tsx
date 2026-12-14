@@ -484,7 +484,7 @@ function PrintableReportCardContent() {
             {/* School Logo/Crest */}
             <div className="flex justify-center pt-4 pb-1 relative z-10 print:pt-2 print:pb-0.5">
               <Image unoptimized
-                src="/logo/small.png"
+                src="/logo/small-256.png"
                 alt="St. Helen's School Logo"
                 width={64}
                 height={64}
@@ -905,7 +905,7 @@ function PrintableReportCardContent() {
             {/* School Logo/Crest */}
             <div className="flex justify-center pt-6 pb-2 relative z-10 print:pt-2 print:pb-1">
               <Image unoptimized
-                src="/logo/small.png"
+                src="/logo/small-256.png"
                 alt="St. Helen's School Logo"
                 width={64}
                 height={64}

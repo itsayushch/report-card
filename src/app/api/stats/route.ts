@@ -17,7 +17,7 @@ export async function GET() {
       totalStudents,
       totalTeachers,
       activeAcademicYear: activeAcademicYear?.year || 'Not set',
-    }, { headers: { 'Cache-Control': 'private, max-age=60, stale-while-revalidate=300' } })
+    }, { headers: { 'Cache-Control': 'private, max-age=60' } })
   } catch (error) {
     console.error('Error fetching stats:', error)
     return NextResponse.json(

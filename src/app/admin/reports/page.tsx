@@ -87,7 +87,7 @@ export default function ReportPublishPage() {
 
   const fetchAcademicYears = async () => {
     try {
-      const response = await fetch('/api/academic-years')
+      const response = await fetch('/api/academic-years', { cache: 'no-store' })
       const responseData = await response.json()
       // API returns {academicYears: []} so extract the array
       const data = responseData.academicYears || []
