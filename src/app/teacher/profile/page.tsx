@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { Loader2, User, Mail, Lock } from 'lucide-react'
 // Separator removed (not used)
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { getSubjectById } from '@/lib/subjects'
 
@@ -17,7 +17,6 @@ interface TeacherProfile {
   id: string
   name: string
   email: string
-  profilePicture: string | null
   classSubjectPairs: Array<{ subject: string; classAssigned: string }>
   isAdmin: boolean
   isSuperAdmin: boolean
@@ -200,18 +199,9 @@ export default function TeacherProfilePage() {
           <Card className="border-none shadow-lg">
             <CardContent className="p-8">
               <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
-                {/* Profile Picture */}
                 <div className="shrink-0">
                   <div className="relative">
                     <Avatar className="h-32 w-32 border-4 border-white shadow-xl">
-                      <AvatarImage
-                        src={profile.profilePicture || undefined}
-                        alt={profile.name}
-                        onError={(e) => {
-                          console.error('Failed to load profile picture:', profile.profilePicture)
-                          e.currentTarget.style.display = 'none'
-                        }}
-                      />
                       <AvatarFallback className="bg-linear-to-br from-blue-500 to-purple-600 text-white text-4xl">
                         {profile.name.charAt(0).toUpperCase()}
                       </AvatarFallback>

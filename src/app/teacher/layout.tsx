@@ -14,23 +14,15 @@ export default async function TeacherLayout({
     redirect('/login')
   }
 
-  // Fetch teacher profile picture
-  const [teacher, classTeacherAssignment] = await Promise.all([
-    prisma.teacher.findUnique({
-      where: { id: session.user.id },
-      select: { profilePicture: true },
-    }),
-    prisma.classTeacher.findFirst({
-      where: { teacherId: session.user.id },
-      select: { id: true },
-    }),
-  ])
+  const classTeacherAssignment = await prisma.classTeacher.findFirst({
+    where: { teacherId: session.user.id },
+    select: { id: true },
+  })
 
   return (
     <TeacherLayoutWrapper
       userName={session.user.name || 'Teacher'}
       userEmail={session.user.email || ''}
-      profilePicture={teacher?.profilePicture || null}
       isClassTeacher={!!classTeacherAssignment}
     >
       {children}

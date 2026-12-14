@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Input } from '@/components/ui/input'
 import { TeacherForm } from '@/components/admin/teachers/TeacherForm'
 import { Plus, Edit, Trash2, Mail, Search, Key } from 'lucide-react'
@@ -264,7 +264,6 @@ export default function TeachersPage() {
                         <TableCell>
                           <div className="flex items-center gap-3">
                             <Avatar className="h-10 w-10">
-                              <AvatarImage src={teacher.profilePicture || undefined} alt={teacher.name} />
                               <AvatarFallback className="bg-blue-100 text-blue-600">
                                 {teacher.name.charAt(0).toUpperCase()}
                               </AvatarFallback>

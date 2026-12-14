@@ -7,12 +7,16 @@ import { auth } from '@/lib/auth'
 // GET all teachers (OPTIMIZED)
 export async function GET() {
   try {
+    const session = await auth()
+    if (!session || session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const teachers = await prisma.teacher.findMany({
       select: {
         id: true,
         name: true,
         email: true,
-        profilePicture: true,
         classSubjectPairs: true,
         isAdmin: true,
         isSuperAdmin: true,
