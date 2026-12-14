@@ -483,7 +483,7 @@ function PrintableReportCardContent() {
 
             {/* School Logo/Crest */}
             <div className="flex justify-center pt-4 pb-1 relative z-10 print:pt-2 print:pb-0.5">
-              <Image
+              <Image unoptimized
                 src="/logo/small.png"
                 alt="St. Helen's School Logo"
                 width={64}
@@ -825,7 +825,7 @@ function PrintableReportCardContent() {
                 <div className="text-center">
                   <div className="h-24 flex items-end justify-center mb-2 print:h-12 print:mb-1">
                     {classSignatureSrc && !classSignatureFailed ? (
-                      <Image
+                      <Image unoptimized
                         src={classSignatureSrc}
                         alt="Class Teacher Signature"
                         width={240}
@@ -850,7 +850,7 @@ function PrintableReportCardContent() {
                 </div>
                 <div className="text-center">
                   <div className="h-24 flex items-end justify-center mb-2 print:h-12 print:mb-1">
-                    <Image
+                    <Image unoptimized
                       src={getSignatureUrl("principal")}
                       alt="Principal Signature"
                       width={240}
@@ -904,7 +904,7 @@ function PrintableReportCardContent() {
 
             {/* School Logo/Crest */}
             <div className="flex justify-center pt-6 pb-2 relative z-10 print:pt-2 print:pb-1">
-              <Image
+              <Image unoptimized
                 src="/logo/small.png"
                 alt="St. Helen's School Logo"
                 width={64}

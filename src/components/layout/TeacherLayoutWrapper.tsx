@@ -10,6 +10,7 @@ interface TeacherLayoutWrapperProps {
   userName?: string
   userEmail?: string
   profilePicture?: string | null
+  isClassTeacher?: boolean
 }
 
 export function TeacherLayoutWrapper({
@@ -17,6 +18,7 @@ export function TeacherLayoutWrapper({
   userName,
   userEmail,
   profilePicture,
+  isClassTeacher = false,
 }: TeacherLayoutWrapperProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -24,7 +26,7 @@ export function TeacherLayoutWrapper({
     <div className="flex h-screen overflow-hidden">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col">
-        <TeacherSidebar />
+        <TeacherSidebar isClassTeacher={isClassTeacher} />
       </aside>
 
       {/* Mobile Sidebar */}
@@ -34,7 +36,7 @@ export function TeacherLayoutWrapper({
             <SheetTitle>Navigation Menu</SheetTitle>
             <SheetDescription>Access teacher dashboard and tools</SheetDescription>
           </SheetHeader>
-          <TeacherSidebar />
+          <TeacherSidebar isClassTeacher={isClassTeacher} />
         </SheetContent>
       </Sheet>
 

@@ -101,7 +101,7 @@ export default function LoginForm() {
 
         <div className="relative z-10">
           <div className="flex flex-col items-center">
-            <Image
+            <Image unoptimized
               src="/logo/long.png"
               alt="St. Helen's School Logo"
               width={600}
@@ -164,7 +164,7 @@ export default function LoginForm() {
         <div className="w-full max-w-2xl lg:max-w-lg relative z-10 mt-4 lg:my-8">
           <div className="lg:hidden flex flex-col items-center mb-4 mt-2">
             <div className="bg-white rounded-full shadow-2xl p-4 mb-3">
-              <Image
+              <Image unoptimized
                 src="/logo/small.png"
                 alt="St. Helen's School Logo"
                 width={64}

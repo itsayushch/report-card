@@ -10,6 +10,11 @@ import { auth } from '@/lib/auth'
 // GET all students with filters and search (OPTIMIZED)
 export async function GET(request: NextRequest) {
   try {
+    const session = await auth()
+    if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'TEACHER')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const { searchParams } = new URL(request.url)
     const search = searchParams.get('search') || ''
     const classFilter = searchParams.get('class') || ''
@@ -56,27 +61,55 @@ export async function GET(request: NextRequest) {
       ]
     }
 
-    const studentsAll = await prisma.student.findMany({
-      where,
-      select: {
-        id: true,
-        name: true,
-        regNo: true,
-        class: true,
-        section: true,
-        status: true,
-        academicYear: true,
-        promotionStatus: true,
-        isResultBlocked: true,
-        secondLanguageSubject: true,
-        thirdLanguageSubject: true,
-        sixthSubject: true,
-        valueFaithSubject: true,
-      },
-    })
+    const studentSelect = {
+      id: true,
+      name: true,
+      regNo: true,
+      class: true,
+      section: true,
+      status: true,
+      academicYear: true,
+      promotionStatus: true,
+      isResultBlocked: true,
+      secondLanguageSubject: true,
+      thirdLanguageSubject: true,
+      sixthSubject: true,
+      valueFaithSubject: true,
+    } as const
 
     const normalizedSubjectFilter = subjectFilter.trim()
     const shouldFilterBySubject = Boolean(normalizedSubjectFilter) && Boolean(classFilter) && classFilter !== 'all'
+
+    // Single class without a subject filter: every row shares a class, so the
+    // in-memory sort reduces to section then name, which the database can do.
+    // Page in the database instead of loading every matching student.
+    if (classFilter && classFilter !== 'all' && !shouldFilterBySubject) {
+      const [students, total] = await Promise.all([
+        prisma.student.findMany({
+          where,
+          select: studentSelect,
+          orderBy: [{ section: 'asc' }, { name: 'asc' }],
+          skip,
+          take: limit,
+        }),
+        prisma.student.count({ where }),
+      ])
+
+      return NextResponse.json({
+        students,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+      })
+    }
+
+    const studentsAll = await prisma.student.findMany({
+      where,
+      select: studentSelect,
+    })
 
     const filteredStudents = shouldFilterBySubject
       ? studentsAll.filter((student) => {

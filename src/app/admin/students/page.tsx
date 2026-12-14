@@ -81,7 +81,14 @@ export default function StudentsPage() {
   })
 
   // Filters
+  const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
+
+  // Debounce search so each keystroke doesn't trigger a serverless call
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(searchInput.trim()), 350)
+    return () => clearTimeout(id)
+  }, [searchInput])
   const [classFilter, setClassFilter] = useState('')
   const [sectionFilter, setSectionFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -613,14 +620,14 @@ export default function StudentsPage() {
           {/* Filters */}
           <div className="px-4 sm:px-6 pb-4 border-b border-slate-200">
             <StudentFilters
-              search={search}
+              search={searchInput}
               classFilter={classFilter}
               sectionFilter={sectionFilter}
               statusFilter={statusFilter}
               resultAccessFilter={resultAccessFilter}
               sections={sectionsData?.sections || []}
               onSearchChange={(value) => {
-                setSearch(value)
+                setSearchInput(value)
               }}
               onClassChange={(value) => {
                 setClassFilter(value)

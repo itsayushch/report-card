@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth";
 import { promoteStudentsForAcademicYear } from "@/lib/academic-year-promotion";
 
 interface RouteParams {
@@ -9,6 +10,10 @@ interface RouteParams {
 // PUT activate academic year
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
+    const session = await auth()
+    if (!session || session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
     const { id } = await params;
 
     const [yearToActivate, currentActiveYear] = await Promise.all([

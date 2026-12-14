@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { signOut } from 'next-auth/react'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
   LayoutDashboard,
   ClipboardEdit,
@@ -42,34 +42,9 @@ const menuItems = [
   },
 ]
 
-export function TeacherSidebar() {
+export function TeacherSidebar({ isClassTeacher = false }: { isClassTeacher?: boolean }) {
   const pathname = usePathname()
-  const [isClassTeacher, setIsClassTeacher] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
-
-  const checkClassTeacherStatus = async () => {
-    try {
-      // Get active academic year
-      const yearResponse = await fetch('/api/academic-years')
-      const yearData = await yearResponse.json()
-      const activeYear = yearData.academicYears?.find((y: any) => y.isActive)
-      
-      if (!activeYear) return
-
-      // Check class teacher status
-      const response = await fetch(
-        `/api/teacher/class-teacher-status?academicYear=${activeYear.year}`
-      )
-      const data = await response.json()
-      setIsClassTeacher(data.isClassTeacher)
-    } catch (error) {
-      console.error('Error checking class teacher status:', error)
-    }
-  }
-
-  useEffect(() => {
-    checkClassTeacherStatus()
-  }, [])
 
   const handleSignOut = async () => {
     try {
@@ -115,7 +90,7 @@ export function TeacherSidebar() {
       {/* Logo */}
       <div className="flex h-16 items-center border-b border-gray-800 px-2">
         <div className="flex items-center gap-3">
-          <Image src="/logo/small.png" alt="St. Helen's" width={32} height={32} className="h-8 w-8" />
+          <Image unoptimized src="/logo/small.png" alt="St. Helen's" width={32} height={32} className="h-8 w-8" />
           <h1 className="text-xl font-bold text-white">St. Helen&apos;s School</h1>
         </div>
       </div>

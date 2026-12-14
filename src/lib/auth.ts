@@ -40,7 +40,6 @@ export const authOptions = {
 
         const role = credentials.role as UserRole
 
-        console.log('Login attempt:', credentials.email, 'Role:', role);
 
         if (role === 'STUDENT') {
           const student = await prisma.student.findUnique({
@@ -48,16 +47,13 @@ export const authOptions = {
           })
 
           if (!student) {
-            console.log('No student found with this registration number')
             return null
           }
 
-          console.log('Student found:', student.regNo, 'Password in DB:', student.password, 'Input password:', credentials.password)
 
           // For students, use password field if exists, otherwise fall back to regNo
           const studentPassword = student.password || student.regNo
 
-          console.log('Expected password:', studentPassword, 'Match:', credentials.password === studentPassword)
 
           if (credentials.password === studentPassword) {
             return {
@@ -68,7 +64,6 @@ export const authOptions = {
             }
           }
 
-          console.log('Password mismatch!')
           return null
         }
 
@@ -78,14 +73,12 @@ export const authOptions = {
         })
 
         if (!user) {
-          console.log('Teacher not found');
           return null
         }
 
         const isValid = credentials.password === user.password
 
         if (!isValid) {
-          console.log('Teacher password invalid');
           return null
         }
 
@@ -95,7 +88,6 @@ export const authOptions = {
         
         // However, only allow ADMIN login if user actually has admin privileges
         if (userRole === 'ADMIN' && !user.isAdmin) {
-          console.log('User does not have admin privileges');
           return null
         }
 

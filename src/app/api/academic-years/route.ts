@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { auth } from '@/lib/auth'
 import { academicYearSchema } from '@/lib/validations'
 import { allTerms } from '@/lib/terms'
 import { promoteStudentsForAcademicYear } from '@/lib/academic-year-promotion'
@@ -17,7 +18,10 @@ export async function GET() {
       terms: allTerms.map(term => ({ name: term }))
     }))
 
-    return NextResponse.json({ academicYears: academicYearsWithTerms })
+    return NextResponse.json(
+      { academicYears: academicYearsWithTerms },
+      { headers: { 'Cache-Control': 'private, max-age=60, stale-while-revalidate=300' } }
+    )
   } catch (error) {
     console.error('Error fetching academic years:', error)
     return NextResponse.json(
@@ -30,6 +34,10 @@ export async function GET() {
 // POST create new academic year
 export async function POST(request: NextRequest) {
   try {
+    const session = await auth()
+    if (!session || session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
     const body = await request.json()
     const validatedData = academicYearSchema.parse(body)
 

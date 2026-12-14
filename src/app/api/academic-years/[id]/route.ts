@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { auth } from '@/lib/auth'
 import { academicYearSchema } from '@/lib/validations'
 
 interface RouteParams {
@@ -9,6 +10,10 @@ interface RouteParams {
 // PUT update academic year
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
+    const session = await auth()
+    if (!session || session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
     const { id } = await params
     const body = await request.json()
     const validatedData = academicYearSchema.parse(body)
@@ -54,6 +59,10 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 // DELETE academic year
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
+    const session = await auth()
+    if (!session || session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
     const { id } = await params
 
     await prisma.academicYear.delete({
