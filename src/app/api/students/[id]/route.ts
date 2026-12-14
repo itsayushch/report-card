@@ -13,10 +13,16 @@ interface RouteParams {
 // GET single student
 export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
+    const session = await auth()
+    if (!session || session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const { id } = await params
     
     const student = await prisma.student.findUnique({
       where: { id },
+      omit: { password: true },
     })
 
     if (!student) {
@@ -39,6 +45,11 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 // PUT update student
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
+    const session = await auth()
+    if (!session || session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const { id } = await params
     const body = await request.json()
     const validatedData = studentSchema.parse(body)
@@ -63,6 +74,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         ...validatedData,
         section,
       },
+      omit: { password: true },
     })
 
     await prisma.academicRecord.updateMany({
@@ -99,8 +111,10 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params
     
-    // Get session for audit logging
     const session = await auth()
+    if (!session || session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
     
     // Get student info before marking inactive
     const studentBefore = await prisma.student.findUnique({
@@ -119,6 +133,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     const student = await prisma.student.update({
       where: { id },
       data: { status: 'INACTIVE' },
+      omit: { password: true },
     })
 
     // Log the action if admin is logged in

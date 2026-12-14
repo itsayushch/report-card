@@ -10,10 +10,16 @@ interface RouteParams {
 // GET single teacher
 export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
+    const session = await auth()
+    if (!session || session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const { id } = await params
     
     const teacher = await prisma.teacher.findUnique({
       where: { id },
+      omit: { password: true },
     })
 
     if (!teacher) {
@@ -66,6 +72,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const teacher = await prisma.teacher.update({
       where: { id },
       data: validatedData,
+      omit: { password: true },
     })
 
     // Log admin privilege changes
@@ -101,6 +108,11 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 // DELETE teacher
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
+    const session = await auth()
+    if (!session || session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const { id } = await params
 
     // Check if teacher is superadmin
