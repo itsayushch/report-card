@@ -14,6 +14,7 @@ import {
   Calendar,
   FileCheck,
   Layers,
+  FileSpreadsheet,
   TrendingUp,
   LogOut,
   Shield,
@@ -55,7 +56,12 @@ const menuItems = [
     title: 'Publish Reports',
     href: '/admin/reports',
     icon: FileCheck,
-  }
+  },
+  {
+    title: 'Marks Sheet',
+    href: '/admin/marks-sheet',
+    icon: FileSpreadsheet,
+  },
 ]
 
 interface AdminSidebarProps {
