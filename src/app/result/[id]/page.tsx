@@ -719,7 +719,8 @@ function PrintableReportCardContent() {
 
                             if (totalMax > 0) {
                               const percentage = (totalObtained / totalMax) * 100;
-                              totalAverage += percentage;
+                              // Sum the one-decimal values shown in the column (in tenths to avoid float drift)
+                              totalAverage += Math.round(percentage * 10) / 10;
                               subjectCount++;
                             }
                           }
