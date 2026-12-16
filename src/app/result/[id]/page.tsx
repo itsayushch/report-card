@@ -567,7 +567,7 @@ function PrintableReportCardContent() {
                     >
                       MARKS OBTAINED
                     </th>
-                    <th className="border-r border-blue-800 px-1.5 py-2 text-center text-sm font-bold text-gray-900 w-20 print:px-1 print:py-1.5 print:text-xs">
+                    <th className="border-r border-blue-800 px-2 py-2 text-center text-sm font-bold text-gray-900 w-32 print:w-28 print:px-1.5 print:py-1.5 print:text-xs">
                       AVERAGE
                       <br />
                       (100)
@@ -658,7 +658,7 @@ function PrintableReportCardContent() {
                         <td className="border-r border-blue-800 px-2 py-1.5 text-center text-sm font-semibold text-gray-900 print:px-1.5 print:py-1 print:text-xs">
                           {renderSubjectTermValue(term4, isAlphabetical)}
                         </td>
-                        <td className="border-r border-blue-800 px-1 py-1.5 text-center text-sm font-semibold text-gray-900 print:px-1 print:py-1 print:text-xs whitespace-nowrap">
+                        <td className="border-r border-blue-800 px-2 py-1.5 text-center text-sm font-semibold text-gray-900 print:px-1.5 print:py-1 print:text-xs whitespace-nowrap">
                           {isAlphabetical ? "-" : (hasMarks
                             ? averagePercentage.toFixed(1)
                             : "-")}
@@ -692,7 +692,7 @@ function PrintableReportCardContent() {
                         ? `${data.termReports["Final Term"].totalObtained} / ${data.termReports["Final Term"].totalMax}`
                         : "-"}
                     </td>
-                    <td className="border-r border-blue-800 px-1 py-2 text-center text-sm font-bold text-gray-900 print:px-1 print:py-1.5 print:text-xs whitespace-nowrap">
+                    <td className="border-r border-blue-800 px-2 py-2 text-center text-sm font-bold text-gray-900 print:px-1.5 print:py-1.5 print:text-xs whitespace-nowrap">
                       {(() => {
                         let totalAverage = 0;
                         let subjectCount = 0;
@@ -757,8 +757,8 @@ function PrintableReportCardContent() {
                         ? `${data.termReports["Final Term"].percentage.toFixed(1)} %`
                         : "-"}
                     </td>
-                    <td className="border-r border-blue-800 px-2 py-2 text-center print:px-1.5 print:py-1.5">
-                      <span className="inline-block font-black text-base px-3 py-0.5 rounded print:text-sm print:px-2">
+                    <td className="border-r border-blue-800 px-2 py-2 text-center whitespace-nowrap print:px-1.5 print:py-1.5">
+                      <span className="inline-block font-black text-base px-1 py-0.5 rounded whitespace-nowrap print:text-sm print:px-1">
                         {data.overallPercentage.toFixed(1)} %
                       </span>
                     </td>
