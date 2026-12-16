@@ -483,7 +483,7 @@ export default function StudentDashboard() {
                             <span className="font-semibold text-slate-900 tabular-nums shrink-0">
                               {subj.marks}/{subj.maxMarks}{' '}
                               <span className="text-slate-400 font-normal">
-                                ({subj.percentage.toFixed(0)}%)
+                                ({subj.percentage.toFixed(1)}%)
                               </span>
                             </span>
                           </div>

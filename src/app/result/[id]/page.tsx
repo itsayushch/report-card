@@ -660,7 +660,7 @@ function PrintableReportCardContent() {
                         </td>
                         <td className="border-r border-blue-800 px-1 py-1.5 text-center text-sm font-semibold text-gray-900 print:px-1 print:py-1 print:text-xs whitespace-nowrap">
                           {isAlphabetical ? "-" : (hasMarks
-                            ? averagePercentage.toFixed(0)
+                            ? averagePercentage.toFixed(1)
                             : "-")}
                         </td>
                       </tr>
@@ -726,7 +726,7 @@ function PrintableReportCardContent() {
                         });
 
                         const maxPossible = subjectCount * 100;
-                        return subjectCount > 0 ? `${totalAverage.toFixed(0)} / ${maxPossible}` : "-";
+                        return subjectCount > 0 ? `${totalAverage.toFixed(1)} / ${maxPossible}` : "-";
                       })()}
                     </td>
                   </tr>
@@ -738,27 +738,27 @@ function PrintableReportCardContent() {
                     </td>
                     <td className="border-r border-blue-800 px-2 py-2 text-center text-sm font-semibold text-gray-700 print:px-1.5 print:py-1.5 print:text-xs">
                       {data.termReports["1st Unit Test"]
-                        ? `${data.termReports["1st Unit Test"].percentage.toFixed(0)} %`
+                        ? `${data.termReports["1st Unit Test"].percentage.toFixed(1)} %`
                         : "-"}
                     </td>
                     <td className="border-r border-blue-800 px-2 py-2 text-center text-sm font-semibold text-gray-700 print:px-1.5 print:py-1.5 print:text-xs">
                       {data.termReports["Mid Term"]
-                        ? `${data.termReports["Mid Term"].percentage.toFixed(0)} %`
+                        ? `${data.termReports["Mid Term"].percentage.toFixed(1)} %`
                         : "-"}
                     </td>
                     <td className="border-r border-blue-800 px-2 py-2 text-center text-sm font-semibold text-gray-700 print:px-1.5 print:py-1.5 print:text-xs">
                       {data.termReports["2nd Unit Test"]
-                        ? `${data.termReports["2nd Unit Test"].percentage.toFixed(0)} %`
+                        ? `${data.termReports["2nd Unit Test"].percentage.toFixed(1)} %`
                         : "-"}
                     </td>
                     <td className="border-r border-blue-800 px-2 py-2 text-center text-sm font-semibold text-gray-700 print:px-1.5 print:py-1.5 print:text-xs">
                       {data.termReports["Final Term"]
-                        ? `${data.termReports["Final Term"].percentage.toFixed(0)} %`
+                        ? `${data.termReports["Final Term"].percentage.toFixed(1)} %`
                         : "-"}
                     </td>
                     <td className="border-r border-blue-800 px-2 py-2 text-center print:px-1.5 print:py-1.5">
                       <span className="inline-block font-black text-base px-3 py-0.5 rounded print:text-sm print:px-2">
-                        {data.overallPercentage.toFixed(0)} %
+                        {data.overallPercentage.toFixed(1)} %
                       </span>
                     </td>
                   </tr>
